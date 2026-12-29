@@ -1,0 +1,104 @@
+# repro-capsule
+
+**ShadowPlay for Developers** — a zero-dependency, local-first 60-second multimodal bug ring buffer, secret-redacting SHA-256 forensic bundle exporter, MCP JSON-RPC server, and Warp-styled dark timeline viewer.
+
+- **0 external npm dependencies** (pure Node.js `>=20` ESM + vanilla HTML/CSS/JS)
+- **0 external CDNs** (strict `default-src 'self'` CSP, inline SVG frame thumbnails & waterfall bars)
+- **Deterministic SHA-256 integrity** (canonical sorted-key JSON digest + tamper detection)
+- **Automatic secret redaction** (Bearer/Basic auth, JWTs, `sk-*` / `pk_*` / `gh*_*` / `AKIA*` / `AIza*` / `xox*-*`, Cookies, `Authorization` headers, query secrets, private keys, and password fields scrubbed on freeze)
+
+![repro-capsule local forensic viewer](docs/screenshot.png)
+
+## Why
+
+When a flaky race condition or 500 error happens once, recreating it wastes hours. `repro-capsule` keeps a bounded rolling 60-second buffer of console logs, HTTP/CDP network calls, DOM actions, runtime errors, git dirty status snapshots, and lightweight SVG frame thumbnails. The moment something breaks, it freezes the window into an immutable, redacted, SHA-256 checksummed `.capsule.json` bundle that both humans and coding agents can inspect and replay.
+
+## Quickstart
+
+No `npm install` required.
+
+```bash
+# Launch the local Warp-styled forensic viewer (opens pre-populated with 2 demo capsules)
+node src/cli.js serve --port 4317
+```
+
+Open `http://127.0.0.1:4317`.
+
+### CLI Commands
+
+```bash
+# Generate the deterministic sample demo capsule
+node src/cli.js demo --out artifacts/checkout-500-race.capsule.json
+
+# Freeze a custom JSON event array into a redacted, SHA-256 sealed capsule
+node src/cli.js freeze --input events.json --out bug.capsule.json --title "Checkout race" --window-ms 60000
+
+# Verify SHA-256 integrity & detect tampering (exits 0 if valid, 1 if tampered)
+node src/cli.js verify artifacts/checkout-500-race.capsule.json
+
+# Export a runnable reproduction artifact (markdown | playwright | curl)
+node src/cli.js export artifacts/checkout-500-race.capsule.json --format markdown
+node src/cli.js export checkout-500-race --format playwright --out repro.spec.mjs
+node src/cli.js export checkout-500-race --format curl --out repro.sh
+
+# List available capsules
+node src/cli.js list --dir artifacts
+
+# Start the stdio JSON-RPC 2.0 MCP server for AI coding agents
+node src/cli.js mcp --dir artifacts
+```
+
+## Architecture
+
+```text
+src/
+  core/
+    ring_buffer.js   Rolling time-windowed multimodal ring buffer (age, count, frame, byte caps)
+    redactor.js      Cycle-safe recursive secret scrubber with rule audit stats
+    capsule.js       Canonical JSON serializer, SHA-256 freezer/verifier, built-in demo capsules
+    mcp_export.js    Markdown/Playwright/curl generators + stdio JSON-RPC 2.0 MCP server
+  server.js          Pure node:http REST API + strict CSP static viewer server
+  cli.js             Unified CLI (serve, demo, freeze, verify, export, list, mcp)
+public/
+  index.html         Warp-styled zero-CDN forensic viewer
+  styles.css         Warm charcoal (#2b2622) DESIGN.md token stylesheet
+  app.js             Filmstrip scrubber, SVG waterfall, git diff, inspector, ticket/MCP tabs
+```
+
+## MCP Tools (JSON-RPC 2.0 over stdio)
+
+| Tool | Purpose |
+| --- | --- |
+| `list_capsules` | List available frozen bundles with event counts, errors, git branch, and SHA-256 validity |
+| `get_capsule_summary` | Return environment, git dirty snapshot, integrity check, redaction stats, and failed/slow HTTP calls |
+| `query_capsule_events` | Filter events by `type`, `severity`, `search`, `status_min`, `offset`, and `limit` |
+| `export_repro_script` | Generate a ready-to-run `markdown` bug ticket, `playwright` spec, or `curl` script |
+
+Add to any MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "repro-capsule": {
+      "command": "node",
+      "args": ["src/cli.js", "mcp", "--dir", "artifacts"]
+    }
+  }
+}
+```
+
+## Verification
+
+```bash
+npm run check
+node --test test/*.test.js
+node src/cli.js verify artifacts/checkout-500-race.capsule.json
+```
+
+## Design System
+
+The local viewer UI follows the warm dark developer terminal palette documented in [`DESIGN.md`](DESIGN.md) (`#2b2622` canvas, `#383330` soft surface, `#3f3a36` hairlines, `#f7f5f0` primary ink & tight `3px` buttons, monospace technical rows, and subtle italic serif accents) with zero external fonts or CDNs.
+
+## License
+
+[MIT](LICENSE)

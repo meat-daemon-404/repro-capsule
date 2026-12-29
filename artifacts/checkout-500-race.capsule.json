@@ -1,0 +1,622 @@
+{
+  "format": "repro-capsule/v1",
+  "id": "checkout-500-race",
+  "title": "Checkout 500 Double-Submit Race Condition",
+  "description": "Applying SPRING25 then double-clicking Place Order within 180ms triggers two concurrent POST /api/v2/checkout/charge calls sharing idem_8f3a19c0. Order ord_99214 succeeds (201) while the duplicate hits a PostgreSQL unique-constraint violation (500) and leaves the checkout UI desynced.",
+  "createdAt": "2026-12-29T12:00:00.000Z",
+  "windowMs": 60000,
+  "environment": {
+    "app": "storefront-web@3.14.2",
+    "route": "/checkout",
+    "viewport": "1440x900",
+    "browser": "Chromium 134",
+    "os": "win32",
+    "node": "v24.20.0"
+  },
+  "git": {
+    "branch": "feat/promo-stacking",
+    "commit": "9c4e2b1d7f0a3c8824e7b51c60a21e8df4b2a910",
+    "dirty": true,
+    "modifiedFiles": [
+      "src/hooks/useCheckout.ts",
+      "src/components/PlaceOrderButton.tsx"
+    ],
+    "diffSummary": "+14 -5 across 2 files (missing isSubmitting lock before await)",
+    "diff": "diff --git a/src/hooks/useCheckout.ts b/src/hooks/useCheckout.ts\nindex 4ab2c91..88de102 100644\n--- a/src/hooks/useCheckout.ts\n+++ b/src/hooks/useCheckout.ts\n@@ -42,11 +42,20 @@ export function useCheckout(cartId: string) {\n   const [promoCode, setPromoCode] = useState<string>(\"\");\n   const [isSubmitting, setIsSubmitting] = useState(false);\n \n   async function placeOrder(idempotencyKey: string) {\n-    if (isSubmitting) return;\n-    setIsSubmitting(true);\n+    // BUG: lock moved below async promo revalidation allows double-submit race\n+    const quote = await revalidateCartWithPromo(cartId, promoCode);\n+    if (quote.expired) {\n+      setPromoCode(\"\");\n+      return;\n+    }\n+    setIsSubmitting(true);\n     try {\n       return await api.post(\"/api/v2/checkout/charge\", {\n         cartId,\n         promoCode,\n         idempotencyKey,\n       });\n     } finally {\n       setIsSubmitting(false);\n     }\n   }\ndiff --git a/src/components/PlaceOrderButton.tsx b/src/components/PlaceOrderButton.tsx\nindex 1f08b43..7c19e10 100644\n--- a/src/components/PlaceOrderButton.tsx\n+++ b/src/components/PlaceOrderButton.tsx\n@@ -14,7 +14,7 @@ export function PlaceOrderButton({ onSubmit, busy }: Props) {\n   return (\n     <button\n       data-testid=\"place-order-btn\"\n-      disabled={busy}\n+      aria-busy={busy}\n       onClick={onSubmit}\n     >\n       Place Order"
+  },
+  "summary": {
+    "eventCount": 26,
+    "frameCount": 5,
+    "networkCount": 8,
+    "failedRequests": 2,
+    "slowRequests": 1,
+    "errorCount": 3,
+    "startTs": 1798545541200,
+    "endTs": 1798545598420,
+    "durationMs": 57220,
+    "countsByType": {
+      "git": 1,
+      "frame": 5,
+      "network": 8,
+      "console": 5,
+      "dom": 6,
+      "error": 1
+    },
+    "countsBySeverity": {
+      "warn": 3,
+      "debug": 5,
+      "info": 15,
+      "error": 2,
+      "fatal": 1
+    },
+    "primaryError": {
+      "seq": 22,
+      "ts": 1798545588740,
+      "summary": "CheckoutRaceError: duplicate submit returned 500 for idem_8f3a19c0 while ord_99214 was created",
+      "name": "CheckoutRaceError",
+      "message": "duplicate submit returned 500 for idem_8f3a19c0 while ord_99214 was created"
+    },
+    "slowestRequest": {
+      "seq": 18,
+      "method": "POST",
+      "url": "/api/v2/checkout/charge",
+      "status": 201,
+      "durationMs": 412
+    },
+    "dirtyFileCount": 2
+  },
+  "redaction": {
+    "count": 10,
+    "rules": {
+      "header-authorization": 4,
+      "header-cookie": 2,
+      "field:apikey": 1,
+      "api-key-stripe": 2,
+      "field-password": 1
+    }
+  },
+  "events": [
+    {
+      "seq": 1,
+      "ts": 1798545541200,
+      "type": "git",
+      "severity": "warn",
+      "summary": "git feat/promo-stacking@9c4e2b1 (2 dirty)",
+      "data": {
+        "branch": "feat/promo-stacking",
+        "commit": "9c4e2b1d7f0a3c8824e7b51c60a21e8df4b2a910",
+        "dirty": true,
+        "modifiedFiles": [
+          "src/hooks/useCheckout.ts",
+          "src/components/PlaceOrderButton.tsx"
+        ],
+        "diffSummary": "+14 -5 across 2 files (missing isSubmitting lock before await)",
+        "diff": "diff --git a/src/hooks/useCheckout.ts b/src/hooks/useCheckout.ts\nindex 4ab2c91..88de102 100644\n--- a/src/hooks/useCheckout.ts\n+++ b/src/hooks/useCheckout.ts\n@@ -42,11 +42,20 @@ export function useCheckout(cartId: string) {\n   const [promoCode, setPromoCode] = useState<string>(\"\");\n   const [isSubmitting, setIsSubmitting] = useState(false);\n \n   async function placeOrder(idempotencyKey: string) {\n-    if (isSubmitting) return;\n-    setIsSubmitting(true);\n+    // BUG: lock moved below async promo revalidation allows double-submit race\n+    const quote = await revalidateCartWithPromo(cartId, promoCode);\n+    if (quote.expired) {\n+      setPromoCode(\"\");\n+      return;\n+    }\n+    setIsSubmitting(true);\n     try {\n       return await api.post(\"/api/v2/checkout/charge\", {\n         cartId,\n         promoCode,\n         idempotencyKey,\n       });\n     } finally {\n       setIsSubmitting(false);\n     }\n   }\ndiff --git a/src/components/PlaceOrderButton.tsx b/src/components/PlaceOrderButton.tsx\nindex 1f08b43..7c19e10 100644\n--- a/src/components/PlaceOrderButton.tsx\n+++ b/src/components/PlaceOrderButton.tsx\n@@ -14,7 +14,7 @@ export function PlaceOrderButton({ onSubmit, busy }: Props) {\n   return (\n     <button\n       data-testid=\"place-order-btn\"\n-      disabled={busy}\n+      aria-busy={busy}\n       onClick={onSubmit}\n     >\n       Place Order"
+      }
+    },
+    {
+      "seq": 2,
+      "ts": 1798545543420,
+      "type": "frame",
+      "severity": "debug",
+      "summary": "Cart loaded",
+      "data": {
+        "label": "Cart loaded",
+        "route": "shop.local/checkout",
+        "viewport": "1440x900",
+        "dataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20width%3D%22320%22%20height%3D%22180%22%3E%0A%20%20%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%2326211d%22%20%2F%3E%0A%20%20%3Crect%20x%3D%220.5%22%20y%3D%220.5%22%20width%3D%22319%22%20height%3D%22179%22%20rx%3D%224%22%20fill%3D%22%232b2622%22%20stroke%3D%22%233f3a36%22%20%2F%3E%0A%20%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22318%22%20height%3D%2224%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2224%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2234%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Crect%20x%3D%2252%22%20y%3D%226%22%20width%3D%22186%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%2326211d%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%220.6%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2260%22%20y%3D%2216%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3Eshop.local%2Fcheckout%3C%2Ftext%3E%0A%20%20%3Crect%20x%3D%22248%22%20y%3D%226%22%20width%3D%2260%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23383330%22%20stroke%3D%22%238fb38f%22%20stroke-width%3D%220.8%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%22278%22%20y%3D%2216%22%20text-anchor%3D%22middle%22%20fill%3D%22%238fb38f%22%20font-family%3D%22monospace%22%20font-size%3D%227.5%22%3E200%20OK%3C%2Ftext%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%2245%22%20fill%3D%22%23f7f5f0%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211.5%22%20font-weight%3D%22600%22%3ECheckout%20%C2%B7%20Cart%20%234821%3C%2Ftext%3E%0A%20%20%3Cline%20x1%3D%2218%22%20y1%3D%2252%22%20x2%3D%22302%22%20y2%3D%2252%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%221%22%20%2F%3E%0A%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2258%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2268%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E1x%20Mechanical%20Keycap%20Set%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2268%22%20text-anchor%3D%22end%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E%2496.00%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2278%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2288%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E1x%20Coiled%20USB-C%20Cable%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2288%22%20text-anchor%3D%22end%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E%2488.00%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2298%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22108%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EPromo%20code%3A%20%5B%20enter%20code%20%5D%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%22118%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23383330%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22128%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3ETotal%20due%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%22128%22%20text-anchor%3D%22end%22%20fill%3D%22%23f7f5f0%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E%24184.00%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%0A%20%20%3Crect%20x%3D%221%22%20y%3D%22156%22%20width%3D%22318%22%20height%3D%2223%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%22170%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3ET-55.0s%20%C2%B7%20idle%20%C2%B7%20place-order-btn%20enabled%3C%2Ftext%3E%0A%3C%2Fsvg%3E",
+        "caption": "Cart loaded with 2 items, subtotal $184.00"
+      }
+    },
+    {
+      "seq": 3,
+      "ts": 1798545543550,
+      "type": "network",
+      "severity": "info",
+      "summary": "GET /api/v2/cart?include=items,inventory -> 200 (118ms)",
+      "data": {
+        "method": "GET",
+        "url": "/api/v2/cart?include=items,inventory",
+        "status": 200,
+        "statusText": "OK",
+        "durationMs": 118,
+        "timings": {
+          "dns": 8,
+          "connect": 16,
+          "wait": 74,
+          "receive": 20
+        },
+        "requestHeaders": {
+          "accept": "application/json",
+          "authorization": "Bearer [REDACTED:authorization]",
+          "cookie": "session=[REDACTED:cookie]; csrftoken=[REDACTED:cookie]"
+        },
+        "responseHeaders": {
+          "content-type": "application/json",
+          "x-request-id": "req_cart_01"
+        },
+        "requestBody": null,
+        "responseBody": {
+          "cartId": "cart_4821",
+          "items": 2,
+          "subtotalCents": 18400,
+          "currency": "USD"
+        },
+        "initiator": "src/pages/Checkout.tsx:28",
+        "failed": false
+      }
+    },
+    {
+      "seq": 4,
+      "ts": 1798545543720,
+      "type": "console",
+      "severity": "info",
+      "summary": "Hydrated checkout state for cart_4821 (2 items, $184.00)",
+      "data": {
+        "level": "info",
+        "message": "Hydrated checkout state for cart_4821 (2 items, $184.00)",
+        "source": "checkout.store",
+        "apiKey": "[REDACTED:apikey]"
+      }
+    },
+    {
+      "seq": 5,
+      "ts": 1798545546100,
+      "type": "network",
+      "severity": "info",
+      "summary": "GET /api/v2/inventory/sku-4821 -> 200 (84ms)",
+      "data": {
+        "method": "GET",
+        "url": "/api/v2/inventory/sku-4821",
+        "status": 200,
+        "statusText": "OK",
+        "durationMs": 84,
+        "timings": {
+          "dns": 0,
+          "connect": 0,
+          "wait": 66,
+          "receive": 18
+        },
+        "requestHeaders": {
+          "accept": "application/json"
+        },
+        "responseHeaders": {},
+        "requestBody": null,
+        "responseBody": {
+          "sku": "sku-4821",
+          "inStock": true,
+          "reserved": 2,
+          "available": 7
+        },
+        "initiator": "src/hooks/useInventory.ts:19",
+        "failed": false
+      }
+    },
+    {
+      "seq": 6,
+      "ts": 1798545559200,
+      "type": "dom",
+      "severity": "info",
+      "summary": "input input[data-testid=\"promo-input\"]",
+      "data": {
+        "action": "input",
+        "target": "input[data-testid=\"promo-input\"]",
+        "value": "SPRING25",
+        "trusted": true
+      }
+    },
+    {
+      "seq": 7,
+      "ts": 1798545560140,
+      "type": "dom",
+      "severity": "info",
+      "summary": "click button[data-testid=\"apply-promo-btn\"]",
+      "data": {
+        "action": "click",
+        "target": "button[data-testid=\"apply-promo-btn\"]",
+        "text": "Apply",
+        "trusted": true
+      }
+    },
+    {
+      "seq": 8,
+      "ts": 1798545560180,
+      "type": "network",
+      "severity": "info",
+      "summary": "POST /api/v2/promo/validate?api_key=[REDACTED:stripe-key] -> 200 (162ms)",
+      "data": {
+        "method": "POST",
+        "url": "/api/v2/promo/validate?api_key=[REDACTED:stripe-key]",
+        "status": 200,
+        "statusText": "OK",
+        "durationMs": 162,
+        "timings": {
+          "dns": 0,
+          "connect": 0,
+          "wait": 138,
+          "receive": 24
+        },
+        "requestHeaders": {
+          "content-type": "application/json",
+          "authorization": "Bearer [REDACTED:authorization]"
+        },
+        "responseHeaders": {},
+        "requestBody": {
+          "cartId": "cart_4821",
+          "code": "SPRING25"
+        },
+        "responseBody": {
+          "valid": true,
+          "discountCents": 4600,
+          "totalCents": 13800,
+          "lockExpiresInMs": 30000
+        },
+        "initiator": "src/hooks/useCheckout.ts:48",
+        "failed": false
+      }
+    },
+    {
+      "seq": 9,
+      "ts": 1798545560480,
+      "type": "frame",
+      "severity": "debug",
+      "summary": "Promo SPRING25 applied",
+      "data": {
+        "label": "Promo SPRING25 applied",
+        "route": "shop.local/checkout",
+        "viewport": "1440x900",
+        "dataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20width%3D%22320%22%20height%3D%22180%22%3E%0A%20%20%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%2326211d%22%20%2F%3E%0A%20%20%3Crect%20x%3D%220.5%22%20y%3D%220.5%22%20width%3D%22319%22%20height%3D%22179%22%20rx%3D%224%22%20fill%3D%22%232b2622%22%20stroke%3D%22%233f3a36%22%20%2F%3E%0A%20%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22318%22%20height%3D%2224%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2224%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2234%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Crect%20x%3D%2252%22%20y%3D%226%22%20width%3D%22186%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%2326211d%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%220.6%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2260%22%20y%3D%2216%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3Eshop.local%2Fcheckout%3C%2Ftext%3E%0A%20%20%3Crect%20x%3D%22248%22%20y%3D%226%22%20width%3D%2260%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23383330%22%20stroke%3D%22%23d4a96a%22%20stroke-width%3D%220.8%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%22278%22%20y%3D%2216%22%20text-anchor%3D%22middle%22%20fill%3D%22%23d4a96a%22%20font-family%3D%22monospace%22%20font-size%3D%227.5%22%3ESPRING25%3C%2Ftext%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%2245%22%20fill%3D%22%23f7f5f0%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211.5%22%20font-weight%3D%22600%22%3ECheckout%20%C2%B7%20Promo%20Applied%3C%2Ftext%3E%0A%20%20%3Cline%20x1%3D%2218%22%20y1%3D%2252%22%20x2%3D%22302%22%20y2%3D%2252%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%221%22%20%2F%3E%0A%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2258%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2268%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3ESubtotal%20(2%20items)%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2268%22%20text-anchor%3D%22end%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E%24184.00%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2278%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2288%22%20fill%3D%22%238fb38f%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EPromo%20SPRING25%20(25%25%20off)%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2288%22%20text-anchor%3D%22end%22%20fill%3D%22%238fb38f%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E-%2446.00%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2298%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23383330%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22108%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3ETotal%20due%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%22108%22%20text-anchor%3D%22end%22%20fill%3D%22%23f7f5f0%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E%24138.00%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%22118%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22128%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3ECard%20ending%20%C2%B7%C2%B74242%20%C2%B7%20Ready%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%0A%20%20%20%20%20%20%0A%20%20%0A%20%20%3Crect%20x%3D%221%22%20y%3D%22156%22%20width%3D%22318%22%20height%3D%2223%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%22170%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3ET-37.9s%20%C2%B7%20promo%20lock%20active%20%C2%B7%2030s%20TTL%3C%2Ftext%3E%0A%3C%2Fsvg%3E",
+        "caption": "Promo validated, total recalculated to $138.00"
+      }
+    },
+    {
+      "seq": 10,
+      "ts": 1798545560520,
+      "type": "console",
+      "severity": "info",
+      "summary": "Applied promo SPRING25; discounted total $138.00",
+      "data": {
+        "level": "info",
+        "message": "Applied promo SPRING25; discounted total $138.00",
+        "source": "promo.validator",
+        "discountCents": 4600
+      }
+    },
+    {
+      "seq": 11,
+      "ts": 1798545581900,
+      "type": "dom",
+      "severity": "info",
+      "summary": "input input[name=\"confirm-cvv-pin\"]",
+      "data": {
+        "action": "input",
+        "target": "input[name=\"confirm-cvv-pin\"]",
+        "password": "[REDACTED:password]",
+        "masked": true
+      }
+    },
+    {
+      "seq": 12,
+      "ts": 1798545588120,
+      "type": "dom",
+      "severity": "info",
+      "summary": "click button[data-testid=\"place-order-btn\"]",
+      "data": {
+        "action": "click",
+        "target": "button[data-testid=\"place-order-btn\"]",
+        "text": "Place Order",
+        "clickIndex": 1,
+        "idempotencyKey": "idem_8f3a19c0"
+      }
+    },
+    {
+      "seq": 16,
+      "ts": 1798545588135,
+      "type": "network",
+      "severity": "info",
+      "summary": "POST /api/v2/promo/revalidate -> 200 (245ms)",
+      "data": {
+        "method": "POST",
+        "url": "/api/v2/promo/revalidate",
+        "status": 200,
+        "statusText": "OK",
+        "durationMs": 245,
+        "timings": {
+          "dns": 0,
+          "connect": 0,
+          "wait": 221,
+          "receive": 24
+        },
+        "requestHeaders": {},
+        "responseHeaders": {},
+        "requestBody": {
+          "cartId": "cart_4821",
+          "code": "SPRING25"
+        },
+        "responseBody": {
+          "valid": true,
+          "locked": true
+        },
+        "initiator": "src/hooks/useCheckout.ts:46",
+        "failed": false
+      }
+    },
+    {
+      "seq": 13,
+      "ts": 1798545588190,
+      "type": "console",
+      "severity": "warn",
+      "summary": "PlaceOrderButton still clickable (aria-busy only, disabled removed)",
+      "data": {
+        "level": "warn",
+        "message": "PlaceOrderButton still clickable (aria-busy only, disabled removed)",
+        "source": "ui.a11y",
+        "isSubmitting": false
+      }
+    },
+    {
+      "seq": 14,
+      "ts": 1798545588300,
+      "type": "dom",
+      "severity": "info",
+      "summary": "click button[data-testid=\"place-order-btn\"]",
+      "data": {
+        "action": "click",
+        "target": "button[data-testid=\"place-order-btn\"]",
+        "text": "Place Order",
+        "clickIndex": 2,
+        "deltaMs": 180,
+        "idempotencyKey": "idem_8f3a19c0"
+      }
+    },
+    {
+      "seq": 17,
+      "ts": 1798545588315,
+      "type": "network",
+      "severity": "warn",
+      "summary": "POST /api/v2/promo/revalidate -> 409 (112ms)",
+      "data": {
+        "method": "POST",
+        "url": "/api/v2/promo/revalidate",
+        "status": 409,
+        "statusText": "Conflict",
+        "durationMs": 112,
+        "timings": {
+          "dns": 0,
+          "connect": 0,
+          "wait": 98,
+          "receive": 14
+        },
+        "requestHeaders": {},
+        "responseHeaders": {},
+        "requestBody": {
+          "cartId": "cart_4821",
+          "code": "SPRING25"
+        },
+        "responseBody": {
+          "error": "PROMO_LOCK_HELD",
+          "retryAfterMs": 150
+        },
+        "initiator": "src/hooks/useCheckout.ts:46",
+        "failed": false
+      }
+    },
+    {
+      "seq": 18,
+      "ts": 1798545588390,
+      "type": "network",
+      "severity": "info",
+      "summary": "POST /api/v2/checkout/charge -> 201 (412ms)",
+      "data": {
+        "method": "POST",
+        "url": "/api/v2/checkout/charge",
+        "status": 201,
+        "statusText": "Created",
+        "durationMs": 412,
+        "timings": {
+          "dns": 4,
+          "connect": 10,
+          "wait": 368,
+          "receive": 30
+        },
+        "requestHeaders": {
+          "content-type": "application/json",
+          "x-idempotency-key": "idem_8f3a19c0",
+          "authorization": "Bearer [REDACTED:authorization]"
+        },
+        "responseHeaders": {
+          "x-request-id": "req_chg_01"
+        },
+        "requestBody": {
+          "cartId": "cart_4821",
+          "promoCode": "SPRING25",
+          "idempotencyKey": "idem_8f3a19c0",
+          "amountCents": 13800
+        },
+        "responseBody": {
+          "orderId": "ord_99214",
+          "chargedCents": 13800,
+          "status": "paid"
+        },
+        "initiator": "src/hooks/useCheckout.ts:54",
+        "failed": false
+      }
+    },
+    {
+      "seq": 15,
+      "ts": 1798545588410,
+      "type": "frame",
+      "severity": "debug",
+      "summary": "Double submit in flight",
+      "data": {
+        "label": "Double submit in flight",
+        "route": "shop.local/checkout",
+        "viewport": "1440x900",
+        "dataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20width%3D%22320%22%20height%3D%22180%22%3E%0A%20%20%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%2326211d%22%20%2F%3E%0A%20%20%3Crect%20x%3D%220.5%22%20y%3D%220.5%22%20width%3D%22319%22%20height%3D%22179%22%20rx%3D%224%22%20fill%3D%22%232b2622%22%20stroke%3D%22%233f3a36%22%20%2F%3E%0A%20%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22318%22%20height%3D%2224%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2224%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2234%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Crect%20x%3D%2252%22%20y%3D%226%22%20width%3D%22186%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%2326211d%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%220.6%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2260%22%20y%3D%2216%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3Eshop.local%2Fcheckout%3C%2Ftext%3E%0A%20%20%3Crect%20x%3D%22248%22%20y%3D%226%22%20width%3D%2260%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23383330%22%20stroke%3D%22%23d4a96a%22%20stroke-width%3D%220.8%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%22278%22%20y%3D%2216%22%20text-anchor%3D%22middle%22%20fill%3D%22%23d4a96a%22%20font-family%3D%22monospace%22%20font-size%3D%227.5%22%3E2x%20POST%3C%2Ftext%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%2245%22%20fill%3D%22%23f7f5f0%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211.5%22%20font-weight%3D%22600%22%3ESubmitting%20Order...%3C%2Ftext%3E%0A%20%20%3Cline%20x1%3D%2218%22%20y1%3D%2252%22%20x2%3D%22302%22%20y2%3D%2252%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%221%22%20%2F%3E%0A%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2258%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2268%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EPOST%20%2Fcheckout%2Fcharge%20%231%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2268%22%20text-anchor%3D%22end%22%20fill%3D%22%23d4a96a%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3Epending%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2278%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2288%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EPOST%20%2Fcheckout%2Fcharge%20%232%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2288%22%20text-anchor%3D%22end%22%20fill%3D%22%23d4a96a%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3Epending%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2298%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22108%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EidempotencyKey%3A%20idem_8f3a19c0%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%22118%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23382a27%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22128%22%20fill%3D%22%23d97a6c%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EButton%20disabled%3A%20false%20(BUG)%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%0A%20%20%20%20%20%20%0A%20%20%0A%20%20%3Crect%20x%3D%221%22%20y%3D%22156%22%20width%3D%22318%22%20height%3D%2223%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%22170%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3ET-10.0s%20%C2%B7%20race%20detected%20%C2%B7%202%20requests%20in%20flight%3C%2Ftext%3E%0A%3C%2Fsvg%3E",
+        "caption": "Two concurrent checkout/charge calls share idem_8f3a19c0"
+      }
+    },
+    {
+      "seq": 19,
+      "ts": 1798545588465,
+      "type": "network",
+      "severity": "error",
+      "summary": "POST /api/v2/checkout/charge -> 500 (186ms)",
+      "data": {
+        "method": "POST",
+        "url": "/api/v2/checkout/charge",
+        "status": 500,
+        "statusText": "Internal Server Error",
+        "durationMs": 186,
+        "timings": {
+          "dns": 0,
+          "connect": 0,
+          "wait": 169,
+          "receive": 17
+        },
+        "requestHeaders": {
+          "content-type": "application/json",
+          "x-idempotency-key": "idem_8f3a19c0",
+          "authorization": "Bearer [REDACTED:authorization]",
+          "cookie": "session=[REDACTED:cookie]"
+        },
+        "responseHeaders": {
+          "x-request-id": "req_chg_02",
+          "content-type": "application/json"
+        },
+        "requestBody": {
+          "cartId": "cart_4821",
+          "promoCode": "SPRING25",
+          "idempotencyKey": "idem_8f3a19c0",
+          "amountCents": 13800
+        },
+        "responseBody": {
+          "error": "UNIQUE_CONSTRAINT_VIOLATION",
+          "detail": "duplicate key value violates unique constraint \"orders_idempotency_key_idx\"",
+          "requestId": "req_chg_02"
+        },
+        "initiator": "src/hooks/useCheckout.ts:54",
+        "failed": true
+      }
+    },
+    {
+      "seq": 20,
+      "ts": 1798545588660,
+      "type": "console",
+      "severity": "error",
+      "summary": "Checkout charge failed with HTTP 500 (req_chg_02) after duplicate idempotencyKey idem_8f3a19c0",
+      "data": {
+        "level": "error",
+        "message": "Checkout charge failed with HTTP 500 (req_chg_02) after duplicate idempotencyKey idem_8f3a19c0",
+        "source": "checkout.api",
+        "status": 500,
+        "requestId": "req_chg_02"
+      }
+    },
+    {
+      "seq": 21,
+      "ts": 1798545588710,
+      "type": "frame",
+      "severity": "debug",
+      "summary": "HTTP 500 error toast",
+      "data": {
+        "label": "HTTP 500 error toast",
+        "route": "shop.local/checkout",
+        "viewport": "1440x900",
+        "dataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20width%3D%22320%22%20height%3D%22180%22%3E%0A%20%20%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%2326211d%22%20%2F%3E%0A%20%20%3Crect%20x%3D%220.5%22%20y%3D%220.5%22%20width%3D%22319%22%20height%3D%22179%22%20rx%3D%224%22%20fill%3D%22%232b2622%22%20stroke%3D%22%233f3a36%22%20%2F%3E%0A%20%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22318%22%20height%3D%2224%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2224%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2234%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Crect%20x%3D%2252%22%20y%3D%226%22%20width%3D%22186%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%2326211d%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%220.6%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2260%22%20y%3D%2216%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3Eshop.local%2Fcheckout%3C%2Ftext%3E%0A%20%20%3Crect%20x%3D%22248%22%20y%3D%226%22%20width%3D%2260%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23383330%22%20stroke%3D%22%23d97a6c%22%20stroke-width%3D%220.8%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%22278%22%20y%3D%2216%22%20text-anchor%3D%22middle%22%20fill%3D%22%23d97a6c%22%20font-family%3D%22monospace%22%20font-size%3D%227.5%22%3E500%20ERR%3C%2Ftext%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%2245%22%20fill%3D%22%23f7f5f0%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211.5%22%20font-weight%3D%22600%22%3ECheckout%20%C2%B7%20Unexpected%20Error%3C%2Ftext%3E%0A%20%20%3Cline%20x1%3D%2218%22%20y1%3D%2252%22%20x2%3D%22302%22%20y2%3D%2252%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%221%22%20%2F%3E%0A%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2258%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2268%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EPOST%20%2Fcheckout%2Fcharge%20%231%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2268%22%20text-anchor%3D%22end%22%20fill%3D%22%238fb38f%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E201%20Created%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2278%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23382a27%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2288%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EPOST%20%2Fcheckout%2Fcharge%20%232%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2288%22%20text-anchor%3D%22end%22%20fill%3D%22%23d97a6c%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E500%20Error%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%0A%20%20%20%20%20%20%3Crect%20x%3D%2234%22%20y%3D%2264%22%20width%3D%22252%22%20height%3D%2274%22%20rx%3D%224%22%20fill%3D%22%232b2622%22%20stroke%3D%22%23d97a6c%22%20stroke-width%3D%221.2%22%20%2F%3E%0A%20%20%20%20%20%20%3Ctext%20x%3D%2246%22%20y%3D%2282%22%20fill%3D%22%23d97a6c%22%20font-family%3D%22sans-serif%22%20font-size%3D%2210%22%20font-weight%3D%22600%22%3EPayment%20failed%20(500)%3C%2Ftext%3E%0A%20%20%20%20%20%20%3Ctext%20x%3D%2246%22%20y%3D%2299%22%20fill%3D%22%23c9c0ad%22%20font-family%3D%22monospace%22%20font-size%3D%228.5%22%3Eorders_idempotency_key_idx%20violation%3C%2Ftext%3E%0A%20%20%20%20%20%20%3Ctext%20x%3D%2246%22%20y%3D%22114%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228.5%22%3Ereq_chg_02%20%C2%B7%20cart_4821%20%C2%B7%20idem_8f3a19c0%3C%2Ftext%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2246%22%20y%3D%22121%22%20width%3D%2276%22%20height%3D%2211%22%20rx%3D%222%22%20fill%3D%22%23f7f5f0%22%20%2F%3E%0A%20%20%20%20%20%20%3Ctext%20x%3D%2284%22%20y%3D%22129%22%20text-anchor%3D%22middle%22%20fill%3D%22%232b2622%22%20font-family%3D%22sans-serif%22%20font-size%3D%227.5%22%20font-weight%3D%22600%22%3ERetry%20Payment%3C%2Ftext%3E%0A%20%20%20%20%0A%20%20%3Crect%20x%3D%221%22%20y%3D%22156%22%20width%3D%22318%22%20height%3D%2223%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%22170%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3ET-9.7s%20%C2%B7%20unhandled%20CheckoutRaceError%20%C2%B7%20state%20desynced%3C%2Ftext%3E%0A%3C%2Fsvg%3E",
+        "caption": "Order #99214 succeeded silently, UI renders 500 failure modal"
+      }
+    },
+    {
+      "seq": 22,
+      "ts": 1798545588740,
+      "type": "error",
+      "severity": "fatal",
+      "summary": "CheckoutRaceError: duplicate submit returned 500 for idem_8f3a19c0 while ord_99214 was created",
+      "data": {
+        "name": "CheckoutRaceError",
+        "message": "duplicate submit returned 500 for idem_8f3a19c0 while ord_99214 was created",
+        "stack": "CheckoutRaceError: duplicate submit returned 500 for idem_8f3a19c0 while ord_99214 was created\n    at handleChargeResponse (src/hooks/useCheckout.ts:62:11)\n    at async placeOrder (src/hooks/useCheckout.ts:54:14)\n    at async HTMLButtonElement.onClick (src/components/PlaceOrderButton.tsx:19:7)",
+        "component": "PlaceOrderButton",
+        "requestId": "req_chg_02",
+        "conflictingOrderId": "ord_99214",
+        "fatal": true
+      }
+    },
+    {
+      "seq": 23,
+      "ts": 1798545594100,
+      "type": "dom",
+      "severity": "info",
+      "summary": "click button[data-testid=\"retry-payment-btn\"]",
+      "data": {
+        "action": "click",
+        "target": "button[data-testid=\"retry-payment-btn\"]",
+        "text": "Retry Payment"
+      }
+    },
+    {
+      "seq": 24,
+      "ts": 1798545598200,
+      "type": "frame",
+      "severity": "debug",
+      "summary": "Order state desynced",
+      "data": {
+        "label": "Order state desynced",
+        "route": "shop.local/checkout",
+        "viewport": "1440x900",
+        "dataUrl": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20320%20180%22%20width%3D%22320%22%20height%3D%22180%22%3E%0A%20%20%3Crect%20width%3D%22320%22%20height%3D%22180%22%20fill%3D%22%2326211d%22%20%2F%3E%0A%20%20%3Crect%20x%3D%220.5%22%20y%3D%220.5%22%20width%3D%22319%22%20height%3D%22179%22%20rx%3D%224%22%20fill%3D%22%232b2622%22%20stroke%3D%22%233f3a36%22%20%2F%3E%0A%20%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%22318%22%20height%3D%2224%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2214%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2224%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Ccircle%20cx%3D%2234%22%20cy%3D%2213%22%20r%3D%223%22%20fill%3D%22%2359524c%22%20%2F%3E%0A%20%20%3Crect%20x%3D%2252%22%20y%3D%226%22%20width%3D%22186%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%2326211d%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%220.6%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2260%22%20y%3D%2216%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3Eshop.local%2Fcheckout%3C%2Ftext%3E%0A%20%20%3Crect%20x%3D%22248%22%20y%3D%226%22%20width%3D%2260%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23383330%22%20stroke%3D%22%23d97a6c%22%20stroke-width%3D%220.8%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%22278%22%20y%3D%2216%22%20text-anchor%3D%22middle%22%20fill%3D%22%23d97a6c%22%20font-family%3D%22monospace%22%20font-size%3D%227.5%22%3EDESYNC%3C%2Ftext%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%2245%22%20fill%3D%22%23f7f5f0%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211.5%22%20font-weight%3D%22600%22%3ECheckout%20%C2%B7%20State%20Desync%3C%2Ftext%3E%0A%20%20%3Cline%20x1%3D%2218%22%20y1%3D%2252%22%20x2%3D%22302%22%20y2%3D%2252%22%20stroke%3D%22%233f3a36%22%20stroke-width%3D%221%22%20%2F%3E%0A%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2258%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2268%22%20fill%3D%22%23d4a96a%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EGET%20%2Fapi%2Fv2%2Fcart%20-%26gt%3B%200%20items%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2268%22%20text-anchor%3D%22end%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E200%20OK%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2278%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%2288%22%20fill%3D%22%23d97a6c%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EUI%20banner%3A%20Payment%20failed%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%2288%22%20text-anchor%3D%22end%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3Estale%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%2298%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22108%22%20fill%3D%22%238fb38f%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3EServer%20ledger%3A%20ord_99214%20paid%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22292%22%20y%3D%22108%22%20text-anchor%3D%22end%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3E%24138.00%3C%2Ftext%3E%0A%20%20%20%20%20%20%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2218%22%20y%3D%22118%22%20width%3D%22284%22%20height%3D%2215%22%20rx%3D%222%22%20fill%3D%22%23332e2a%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%2224%22%20y%3D%22128%22%20fill%3D%22%23dad2c1%22%20font-family%3D%22monospace%22%20font-size%3D%229%22%3ERecommended%3A%20lock%20button%20%2B%20409%20idemp%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%0A%20%20%20%20%20%20%0A%20%20%0A%20%20%3Crect%20x%3D%221%22%20y%3D%22156%22%20width%3D%22318%22%20height%3D%2223%22%20fill%3D%22%23322d29%22%20%2F%3E%0A%20%20%3Ctext%20x%3D%2218%22%20y%3D%22170%22%20fill%3D%22%23aea69c%22%20font-family%3D%22monospace%22%20font-size%3D%228%22%3ET-0.2s%20%C2%B7%20capsule%20frozen%20%C2%B7%20SHA-256%20sealed%3C%2Ftext%3E%0A%3C%2Fsvg%3E",
+        "caption": "Cart reads empty after refresh while error banner stays mounted"
+      }
+    },
+    {
+      "seq": 25,
+      "ts": 1798545598310,
+      "type": "network",
+      "severity": "info",
+      "summary": "GET /api/v2/cart?include=items -> 200 (92ms)",
+      "data": {
+        "method": "GET",
+        "url": "/api/v2/cart?include=items",
+        "status": 200,
+        "statusText": "OK",
+        "durationMs": 92,
+        "timings": {
+          "dns": 0,
+          "connect": 0,
+          "wait": 79,
+          "receive": 13
+        },
+        "requestHeaders": {},
+        "responseHeaders": {},
+        "requestBody": null,
+        "responseBody": {
+          "cartId": "cart_4821",
+          "items": 0,
+          "completedOrderId": "ord_99214"
+        },
+        "initiator": "src/pages/Checkout.tsx:88",
+        "failed": false
+      }
+    },
+    {
+      "seq": 26,
+      "ts": 1798545598420,
+      "type": "console",
+      "severity": "info",
+      "summary": "Capsule auto-frozen on fatal CheckoutRaceError",
+      "data": {
+        "level": "info",
+        "message": "Capsule auto-frozen on fatal CheckoutRaceError",
+        "source": "repro-capsule",
+        "windowMs": 60000
+      }
+    }
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "sha256": "6b8e9bcb15a45730269b1a277f608804e4a2caa541d7192fbbe3182f2ac80297",
+    "eventCount": 26,
+    "canonicalBytes": 36618
+  }
+}

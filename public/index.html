@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>repro-capsule — Local Forensic Bug Viewer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="nav-bar">
+      <div class="nav-left">
+        <div class="brand" aria-label="repro-capsule">
+          <svg class="brand-mark" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="1.5" y="4" width="17" height="12" rx="6" stroke="#f7f5f0" stroke-width="1.4" />
+            <circle cx="7" cy="10" r="2.2" fill="#f7f5f0" />
+            <line x1="11.5" y1="8.2" x2="15" y2="8.2" stroke="#c9c0ad" stroke-width="1.2" stroke-linecap="round" />
+            <line x1="11.5" y1="11.8" x2="14" y2="11.8" stroke="#aea69c" stroke-width="1.2" stroke-linecap="round" />
+          </svg>
+          <span class="brand-wordmark">repro-capsule</span>
+        </div>
+
+        <span class="nav-divider" aria-hidden="true"></span>
+
+        <label class="sr-only" for="capsuleSelect">Active Capsule</label>
+        <select id="capsuleSelect" class="select-input mono" title="Select bug capsule"></select>
+
+        <button id="importBtn" class="btn btn-ghost" type="button" title="Import local .capsule.json">
+          Import
+        </button>
+        <input id="importFileInput" type="file" accept=".json,.capsule.json" hidden />
+      </div>
+
+      <div class="nav-right">
+        <span id="integrityPill" class="pill pill-ok mono" title="SHA-256 integrity status">
+          SHA-256 verified
+        </span>
+        <span id="redactionPill" class="pill pill-warn mono" title="Secrets automatically scrubbed on freeze">
+          0 redacted
+        </span>
+        <button id="verifyBtn" class="btn btn-ghost" type="button">Verify</button>
+        <button id="exportJsonBtn" class="btn btn-ghost" type="button">Export JSON</button>
+        <button id="copyTicketBtn" class="btn btn-primary" type="button">Copy Bug Ticket</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="incident-header">
+        <div class="incident-title-row">
+          <div>
+            <h1 id="incidentTitle" class="incident-title">Loading capsule...</h1>
+            <p id="incidentDesc" class="incident-desc"></p>
+          </div>
+          <div id="incidentMeta" class="incident-env mono"></div>
+        </div>
+
+        <div id="kpiStrip" class="kpi-strip"></div>
+      </section>
+
+      <section class="filmstrip-section" aria-label="Captured UI frames">
+        <div class="section-head">
+          <div class="section-title-group">
+            <h2 class="section-label">Captured Frame Filmstrip</h2>
+            <span id="frameCursorLabel" class="mono muted-sm">0 / 0</span>
+          </div>
+          <div class="playback-controls">
+            <button id="prevFrameBtn" class="btn btn-mini" type="button" aria-label="Previous frame">Prev</button>
+            <button id="playFramesBtn" class="btn btn-mini" type="button" aria-label="Play frame sequence">Play</button>
+            <button id="nextFrameBtn" class="btn btn-mini" type="button" aria-label="Next frame">Next</button>
+          </div>
+        </div>
+        <div id="filmstripGrid" class="filmstrip-grid"></div>
+      </section>
+
+      <section class="workspace-grid">
+        <div class="primary-pane panel">
+          <div class="pane-tabs" role="tablist" aria-label="Forensic views">
+            <button class="tab-btn active" role="tab" data-tab="timeline" aria-selected="true" type="button">
+              Timeline
+            </button>
+            <button class="tab-btn" role="tab" data-tab="waterfall" aria-selected="false" type="button">
+              Network Waterfall
+            </button>
+            <button class="tab-btn" role="tab" data-tab="git" aria-selected="false" type="button">
+              Git Dirty Diff
+            </button>
+            <button class="tab-btn" role="tab" data-tab="ticket" aria-selected="false" type="button">
+              Repro Ticket
+            </button>
+            <button class="tab-btn" role="tab" data-tab="mcp" aria-selected="false" type="button">
+              MCP Tools
+            </button>
+          </div>
+
+          <div id="filterToolbar" class="filter-toolbar">
+            <div class="search-wrap">
+              <input
+                id="searchInput"
+                class="text-input mono"
+                type="search"
+                placeholder="Search events, URLs, status, stack... (press /)"
+                autocomplete="off"
+              />
+            </div>
+
+            <div id="typeFilters" class="chip-group" role="group" aria-label="Filter by event type">
+              <button class="chip active" data-type="all" type="button">All</button>
+              <button class="chip" data-type="network" type="button">Network</button>
+              <button class="chip" data-type="console" type="button">Console</button>
+              <button class="chip" data-type="dom" type="button">DOM</button>
+              <button class="chip" data-type="error" type="button">Error</button>
+              <button class="chip" data-type="git" type="button">Git</button>
+              <button class="chip" data-type="frame" type="button">Frame</button>
+            </div>
+
+            <label class="sr-only" for="severitySelect">Minimum severity</label>
+            <select id="severitySelect" class="select-input mono select-compact" title="Filter severity">
+              <option value="all">Severity: all</option>
+              <option value="error">error / fatal</option>
+              <option value="warn">warn+</option>
+              <option value="info">info+</option>
+              <option value="debug">debug only</option>
+            </select>
+          </div>
+
+          <div id="tabBodyTimeline" class="tab-panel active">
+            <div id="timelineCount" class="panel-subbar mono"></div>
+            <div id="timelineList" class="timeline-list" role="listbox" aria-label="Correlated event timeline"></div>
+          </div>
+
+          <div id="tabBodyWaterfall" class="tab-panel">
+            <div id="waterfallMeta" class="panel-subbar mono"></div>
+            <div id="waterfallWrap" class="waterfall-wrap"></div>
+          </div>
+
+          <div id="tabBodyGit" class="tab-panel">
+            <div id="gitMeta" class="panel-subbar mono"></div>
+            <div id="gitDiffWrap" class="git-diff-wrap mono"></div>
+          </div>
+
+          <div id="tabBodyTicket" class="tab-panel">
+            <div class="panel-subbar ticket-subbar">
+              <div class="chip-group" id="ticketFormatGroup">
+                <button class="chip active" data-format="markdown" type="button">Markdown Ticket</button>
+                <button class="chip" data-format="playwright" type="button">Playwright Spec</button>
+                <button class="chip" data-format="curl" type="button">curl Script</button>
+              </div>
+              <div class="ticket-actions">
+                <button id="copyCurrentFormatBtn" class="btn btn-mini" type="button">Copy</button>
+                <button id="downloadFormatBtn" class="btn btn-mini" type="button">Download</button>
+              </div>
+            </div>
+            <pre id="ticketPreview" class="code-preview mono"></pre>
+          </div>
+
+          <div id="tabBodyMcp" class="tab-panel">
+            <div class="panel-subbar mono">
+              Stdio JSON-RPC 2.0 server · launch via <code>node src/cli.js mcp</code>
+            </div>
+            <div id="mcpWrap" class="mcp-wrap"></div>
+          </div>
+        </div>
+
+        <aside class="inspector-pane panel" aria-label="Forensic event inspector">
+          <div class="inspector-head">
+            <span class="section-label">Event Inspector</span>
+            <button id="toggleIntegrityBtn" class="btn btn-mini" type="button">Integrity &amp; Redaction</button>
+          </div>
+          <div id="inspectorBody" class="inspector-body"></div>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner mono">
+        <span>repro-capsule · local-first, zero-dependency, zero external CDNs</span>
+        <span id="footerDigest">SHA-256 immutable bundle format repro-capsule/v1</span>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast mono" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

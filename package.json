@@ -1,0 +1,44 @@
+{
+  "name": "repro-capsule",
+  "version": "1.0.0",
+  "description": "Zero-dependency, local-first ShadowPlay for developers: 60-second multimodal bug ring buffer, secret-redacting SHA-256 forensic bundles, MCP server, and Warp-styled timeline viewer.",
+  "type": "module",
+  "main": "./src/core/capsule.js",
+  "bin": {
+    "repro-capsule": "./src/cli.js"
+  },
+  "exports": {
+    ".": "./src/core/capsule.js",
+    "./ring-buffer": "./src/core/ring_buffer.js",
+    "./redactor": "./src/core/redactor.js",
+    "./mcp": "./src/core/mcp_export.js",
+    "./server": "./src/server.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js serve",
+    "demo": "node src/cli.js demo --out artifacts/checkout-500-race.capsule.json",
+    "verify:demo": "node src/cli.js verify artifacts/checkout-500-race.capsule.json",
+    "mcp": "node src/cli.js mcp",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/core/ring_buffer.js && node --check src/core/redactor.js && node --check src/core/capsule.js && node --check src/core/mcp_export.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
+  },
+  "keywords": [
+    "debugging",
+    "ring-buffer",
+    "forensics",
+    "bug-report",
+    "mcp",
+    "playwright",
+    "zero-dependency",
+    "developer-tools"
+  ],
+  "author": "meat-daemon-404",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/meat-daemon-404/repro-capsule.git"
+  }
+}

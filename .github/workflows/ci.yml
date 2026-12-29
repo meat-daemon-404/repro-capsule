@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 24]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Syntax check source and viewer scripts
+        run: npm run check
+
+      - name: Run test suite
+        run: node --test test/*.test.js
+
+      - name: Verify sample demo capsule generation and integrity
+        run: |
+          node src/cli.js demo --out /tmp/repro-ci-demo.capsule.json
+          node src/cli.js verify /tmp/repro-ci-demo.capsule.json
+          node src/cli.js verify artifacts/checkout-500-race.capsule.json
+          node src/cli.js export /tmp/repro-ci-demo.capsule.json --format markdown > /tmp/repro-ticket.md
+          test -s /tmp/repro-ticket.md
