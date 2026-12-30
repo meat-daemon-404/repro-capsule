@@ -77,7 +77,10 @@ async function main() {
   }
 
   if (cmd === 'serve') {
-    const port = Number(flags.port || 4317);
+    const port = flags.port !== undefined ? Number(flags.port) : 4317;
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      throw new Error(`Invalid --port value: ${flags.port} (expected integer 0-65535)`);
+    }
     const host = String(flags.host || '127.0.0.1');
     const capsuleDir = flags.dir ? path.resolve(String(flags.dir)) : path.resolve('artifacts');
     const includeDemos = !flags['no-demo'];
@@ -86,6 +89,10 @@ async function main() {
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(port, host, resolve);
+    });
+
+    server.on('error', (err) => {
+      process.stderr.write(`Server error: ${err.message}\n`);
     });
 
     const address = server.address();
@@ -139,9 +146,14 @@ async function main() {
   if (cmd === 'verify') {
     const target = positionals[1];
     if (!target) throw new Error('verify requires <file.capsule.json>');
-    const capsule = loadCapsule(target);
+    let capsule;
+    try {
+      capsule = loadCapsule(target);
+    } catch (err) {
+      throw new Error(`Failed to read or parse capsule "${target}": ${err.message}`);
+    }
     const result = verifyCapsule(capsule);
-    process.stdout.write(`${JSON.stringify({ id: capsule.id, ...result }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ id: capsule?.id ?? null, ...result }, null, 2)}\n`);
     if (!result.valid) {
       process.exitCode = 1;
     }
@@ -152,6 +164,9 @@ async function main() {
     const target = positionals[1];
     const capsule = resolveCapsuleInput(target);
     const format = String(flags.format || 'markdown').toLowerCase();
+    if (!['markdown', 'playwright', 'curl'].includes(format)) {
+      throw new Error(`Unsupported --format "${format}". Expected markdown, playwright, or curl.`);
+    }
     const content = generateReproTicket(capsule, {
       format,
       baseUrl: flags['base-url'] ? String(flags['base-url']) : 'http://localhost:3000',

@@ -155,7 +155,10 @@ export function createRegistry({ capsuleDir = null, includeDemos = true } = {}) 
       }
       let filePath = null;
       if (persist && capsuleDir) {
-        const safeId = String(capsule.id).replace(/[^a-zA-Z0-9._-]/g, '-');
+        const safeId = String(capsule.id)
+          .replace(/[^a-zA-Z0-9._-]/g, '-')
+          .replace(/\.{2,}/g, '-')
+          .replace(/^[.-]+/, '') || 'capsule';
         filePath = saveCapsule(capsule, path.join(capsuleDir, `${safeId}.capsule.json`));
       }
       entries.set(capsule.id, { capsule, source: filePath ? 'disk' : 'imported', filePath });
@@ -176,14 +179,20 @@ export function createServer({
     setSecurityHeaders(res);
 
     let url;
+    let pathname;
     try {
       url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      pathname = decodeURIComponent(url.pathname);
     } catch {
-      sendJson(res, 400, { error: 'Malformed request URL' });
+      sendJson(res, 400, { error: 'Malformed request URL or percent-encoding' });
       return;
     }
 
-    const pathname = decodeURIComponent(url.pathname);
+    if (pathname.includes('\0')) {
+      sendJson(res, 400, { error: 'Invalid path character' });
+      return;
+    }
+
     const method = (req.method || 'GET').toUpperCase();
 
     try {

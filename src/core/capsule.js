@@ -21,6 +21,9 @@ export function canonicalStringify(value) {
   if (t === 'number') return Number.isFinite(value) ? JSON.stringify(value) : 'null';
   if (t === 'boolean' || t === 'string') return JSON.stringify(value);
   if (t === 'bigint') return JSON.stringify(value.toString());
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? 'null' : JSON.stringify(value.toISOString());
+  }
   if (Array.isArray(value)) {
     return `[${value.map((item) => canonicalStringify(item)).join(',')}]`;
   }
@@ -231,19 +234,25 @@ export function freezeCapsule(source, meta = {}) {
  * @param {object} capsule
  */
 export function verifyCapsule(capsule) {
-  if (!capsule || typeof capsule !== 'object') {
-    return { valid: false, reason: 'Capsule must be a non-null object' };
+  if (!capsule || typeof capsule !== 'object' || Array.isArray(capsule)) {
+    return { valid: false, formatValid: false, shaMatch: false, eventCountMatch: false, reason: 'Capsule must be a non-null object' };
   }
   const formatValid = capsule.format === CAPSULE_FORMAT;
+  if (!Array.isArray(capsule.events)) {
+    return { valid: false, formatValid, shaMatch: false, eventCountMatch: false, reason: 'Capsule events must be an array' };
+  }
   if (!capsule.integrity || typeof capsule.integrity !== 'object') {
-    return { valid: false, formatValid, reason: 'Missing integrity header' };
+    return { valid: false, formatValid, shaMatch: false, eventCountMatch: false, reason: 'Missing integrity header' };
   }
   if (capsule.integrity.algorithm !== 'sha256') {
-    return { valid: false, formatValid, reason: `Unsupported algorithm: ${capsule.integrity.algorithm}` };
+    return { valid: false, formatValid, shaMatch: false, eventCountMatch: false, reason: `Unsupported algorithm: ${capsule.integrity.algorithm}` };
+  }
+  if (typeof capsule.integrity.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(capsule.integrity.sha256)) {
+    return { valid: false, formatValid, shaMatch: false, eventCountMatch: false, reason: 'Malformed SHA-256 digest in integrity header' };
   }
   const { integrity, ...body } = capsule;
   const computed = computeIntegrity(body);
-  const shaMatch = computed.sha256 === integrity.sha256;
+  const shaMatch = computed.sha256 === integrity.sha256.toLowerCase();
   const eventCountMatch = computed.eventCount === integrity.eventCount;
   const valid = formatValid && shaMatch && eventCountMatch;
 
@@ -266,14 +275,24 @@ export function verifyCapsule(capsule) {
 }
 
 /**
- * Save a capsule JSON file atomically.
+ * Save a capsule JSON file atomically with unique temp filename and cleanup.
  */
 export function saveCapsule(capsule, filePath) {
   const abs = path.resolve(filePath);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  const tmp = `${abs}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(capsule, null, 2)}\n`, 'utf8');
-  fs.renameSync(tmp, abs);
+  const nonce = crypto.randomBytes(4).toString('hex');
+  const tmp = `${abs}.${process.pid}.${nonce}.tmp`;
+  try {
+    fs.writeFileSync(tmp, `${JSON.stringify(capsule, null, 2)}\n`, 'utf8');
+    fs.renameSync(tmp, abs);
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // Best-effort temp file cleanup.
+    }
+    throw err;
+  }
   return abs;
 }
 

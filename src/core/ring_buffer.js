@@ -34,15 +34,34 @@ function estimateBytes(value) {
   }
 }
 
-function cloneValue(value) {
+function cloneValue(value, seen = new WeakSet()) {
   if (typeof structuredClone === 'function') {
     try {
       return structuredClone(value);
     } catch {
-      // Fall through to JSON clone for objects containing functions/symbols.
+      // Fall through to safe recursive clone for functions/symbols/mixed objects.
     }
   }
-  return JSON.parse(JSON.stringify(value));
+  if (value === null || value === undefined) return value;
+  const t = typeof value;
+  if (t === 'string' || t === 'number' || t === 'boolean') return value;
+  if (t === 'bigint') return value.toString();
+  if (t === 'function' || t === 'symbol') return `[${t}]`;
+  if (value instanceof Date) return value.toISOString();
+  if (seen.has(value)) return '[Circular]';
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => cloneValue(item, seen));
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = cloneValue(v, seen);
+    }
+    return out;
+  } finally {
+    seen.delete(value);
+  }
 }
 
 function normalizeSeverity(type, severity) {

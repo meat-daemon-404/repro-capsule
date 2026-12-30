@@ -95,6 +95,20 @@ node --test test/*.test.js
 node src/cli.js verify artifacts/checkout-500-race.capsule.json
 ```
 
+Expected output for the bundled sample capsule:
+
+```text
+{
+  "id": "checkout-500-race",
+  "valid": true,
+  "formatValid": true,
+  "shaMatch": true,
+  "eventCountMatch": true,
+  "eventCount": 26,
+  "reason": "ok"
+}
+```
+
 ## Design System
 
 The local viewer UI follows the warm dark developer terminal palette documented in [`DESIGN.md`](DESIGN.md) (`#2b2622` canvas, `#383330` soft surface, `#3f3a36` hairlines, `#f7f5f0` primary ink & tight `3px` buttons, monospace technical rows, and subtle italic serif accents) with zero external fonts or CDNs.

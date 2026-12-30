@@ -355,7 +355,8 @@ export function filterCapsuleEvents(capsule, query = {}) {
     : null;
 
   const matched = [];
-  for (const ev of capsule.events || []) {
+  for (const ev of Array.isArray(capsule?.events) ? capsule.events : []) {
+    if (!ev || typeof ev !== 'object') continue;
     if (type && type !== 'all' && ev.type !== type) continue;
     if (severity && severity !== 'all' && ev.severity !== severity) continue;
     if (minStatus !== null && Number.isFinite(minStatus)) {
@@ -519,7 +520,8 @@ export function handleJsonRpcRequest(message, handlers) {
 
   if (method === 'tools/call') {
     const toolName = params?.name;
-    const toolArgs = params?.arguments || {};
+    const rawArgs = params?.arguments;
+    const toolArgs = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : {};
     if (!toolName || typeof toolName !== 'string') {
       return {
         jsonrpc: '2.0',

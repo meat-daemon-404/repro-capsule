@@ -183,9 +183,10 @@ function redactSensitiveKeyValue(key, rawValue, recordRule) {
  */
 export function redactString(str, onMatch) {
   if (typeof str !== 'string' || str.length === 0) return str;
-  // Skip SVG data URIs to preserve valid thumbnail markup unless they carry tokens.
   let out = str;
+  const hasPemMarker = out.includes('PRIVATE KEY');
   for (const rule of STRING_RULES) {
+    if (rule.name === 'private-key' && !hasPemMarker) continue;
     rule.regex.lastIndex = 0;
     let count = 0;
     out = out.replace(rule.regex, (...args) => {
