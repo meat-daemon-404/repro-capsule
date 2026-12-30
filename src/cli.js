@@ -15,6 +15,7 @@ import {
   saveCapsule,
   verifyCapsule,
 } from './core/capsule.js';
+import { importHarFile } from './core/har_importer.js';
 import { generateReproTicket, startMcpStdioServer } from './core/mcp_export.js';
 import { createRegistry, createServer } from './server.js';
 
@@ -47,13 +48,14 @@ function printHelp() {
   process.stdout.write(`repro-capsule — local-first ShadowPlay bug ring buffer & forensic bundle exporter
 
 Usage:
-  node src/cli.js serve  [--port 4317] [--host 127.0.0.1] [--dir ./artifacts] [--no-demo]
-  node src/cli.js demo   [--id checkout-500-race] [--out ./artifacts/checkout-500-race.capsule.json]
-  node src/cli.js freeze --input <events.json> --out <file.capsule.json> [--title "..."] [--window-ms 60000]
-  node src/cli.js verify <file.capsule.json>
-  node src/cli.js export <file.capsule.json|demo-id> [--format markdown|playwright|curl] [--out <path>]
-  node src/cli.js list   [--dir ./artifacts] [--no-demo]
-  node src/cli.js mcp    [--dir ./artifacts] [--no-demo]
+  node src/cli.js serve      [--port 4317] [--host 127.0.0.1] [--dir ./artifacts] [--no-demo]
+  node src/cli.js demo       [--id checkout-500-race] [--out ./artifacts/checkout-500-race.capsule.json]
+  node src/cli.js freeze     --input <events.json> --out <file.capsule.json> [--title "..."] [--window-ms 60000]
+  node src/cli.js import-har <file.har> --out <file.capsule.json> [--include-static] [--id "..."] [--title "..."]
+  node src/cli.js verify     <file.capsule.json>
+  node src/cli.js export     <file.capsule.json|demo-id> [--format markdown|playwright|curl] [--out <path>]
+  node src/cli.js list       [--dir ./artifacts] [--no-demo]
+  node src/cli.js mcp        [--dir ./artifacts] [--no-demo]
 `);
 }
 
@@ -139,6 +141,28 @@ async function main() {
     const saved = saveCapsule(capsule, String(out));
     process.stdout.write(
       `Froze ${saved} (${capsule.summary.eventCount} events, ${capsule.redaction.count} redacted, sha256=${capsule.integrity.sha256})\n`
+    );
+    return;
+  }
+
+  if (cmd === 'import-har') {
+    const harPath = positionals[1] || flags.input;
+    const out = flags.out;
+    if (!harPath || !out) {
+      throw new Error('import-har requires <file.har> and --out <file.capsule.json>');
+    }
+    const { capsule, importStats } = importHarFile(String(harPath), {
+      id: flags.id ? String(flags.id) : undefined,
+      title: flags.title ? String(flags.title) : undefined,
+      includeStatic: Boolean(flags['include-static']),
+      windowMs: flags['window-ms'] ? Number(flags['window-ms']) : undefined,
+    });
+    const saved = saveCapsule(capsule, String(out));
+    process.stdout.write(
+      `Imported HAR -> ${saved}\n` +
+      `  id: ${capsule.id}\n` +
+      `  entries: ${importStats.imported}/${importStats.totalEntries} (skipped static: ${importStats.skippedStatic}, failed: ${importStats.failedRequests}, redacted: ${capsule.redaction.count})\n` +
+      `  sha256: ${capsule.integrity.sha256}\n`
     );
     return;
   }

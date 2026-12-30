@@ -30,6 +30,10 @@ Open `http://127.0.0.1:4317`.
 # Generate the deterministic sample demo capsule
 node src/cli.js demo --out artifacts/checkout-500-race.capsule.json
 
+# Import a browser DevTools HAR 1.2 file into a redacted, SHA-256 sealed capsule
+node src/cli.js import-har session.har --out artifacts/session.capsule.json --title "Checkout HAR trace"
+# (Static assets like CSS/JS/images/fonts are filtered by default; pass --include-static to keep them.)
+
 # Freeze a custom JSON event array into a redacted, SHA-256 sealed capsule
 node src/cli.js freeze --input events.json --out bug.capsule.json --title "Checkout race" --window-ms 60000
 
@@ -37,6 +41,7 @@ node src/cli.js freeze --input events.json --out bug.capsule.json --title "Check
 node src/cli.js verify artifacts/checkout-500-race.capsule.json
 
 # Export a runnable reproduction artifact (markdown | playwright | curl)
+# Includes HTTP Request Timing Summary Table + P50/P95/Max latency stats
 node src/cli.js export artifacts/checkout-500-race.capsule.json --format markdown
 node src/cli.js export checkout-500-race --format playwright --out repro.spec.mjs
 node src/cli.js export checkout-500-race --format curl --out repro.sh
@@ -56,7 +61,8 @@ src/
     ring_buffer.js   Rolling time-windowed multimodal ring buffer (age, count, frame, byte caps)
     redactor.js      Cycle-safe recursive secret scrubber with rule audit stats
     capsule.js       Canonical JSON serializer, SHA-256 freezer/verifier, built-in demo capsules
-    mcp_export.js    Markdown/Playwright/curl generators + stdio JSON-RPC 2.0 MCP server
+    har_importer.js  HAR 1.2 -> redacted sealed capsule importer (static filter, timing phases, 5xx errors)
+    mcp_export.js    Markdown/Playwright/curl generators + P50/P95 latency stats + stdio JSON-RPC 2.0 MCP server
   server.js          Pure node:http REST API + strict CSP static viewer server
   cli.js             Unified CLI (serve, demo, freeze, verify, export, list, mcp)
 public/
