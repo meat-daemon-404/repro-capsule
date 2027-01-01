@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;" />
+  <title>repro-capsule v3.0 — ShadowPlay for Developers</title>
+  <style>
+    :root {
+      --canvas: #2b2622;
+      --deep: #241f1c;
+      --soft: #383330;
+      --line: #3f3a36;
+      --line-strong: #534c46;
+      --ink: #f7f5f0;
+      --on-ink: #2b2622;
+      --body-strong: #dad2c1;
+      --body: #c9c0ad;
+      --mute: #aea69c;
+      --ok: #8fb38f;
+      --warn: #d4a96a;
+      --err: #d97a6c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .serif { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+    a { color: inherit; text-decoration: none; }
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--canvas);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 24px;
+    }
+    .nav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 500; font-size: 14.5px; letter-spacing: -0.02em; }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 3px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      background: transparent;
+      color: var(--body-strong);
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--soft); border-color: var(--line-strong); color: var(--ink); }
+    .btn-primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+    .btn-primary:hover { background: var(--body-strong); border-color: var(--body-strong); color: var(--on-ink); }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 48px 24px 64px; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 36px; align-items: center; margin-bottom: 44px; }
+    h1 { margin: 0 0 12px; font-size: 46px; font-weight: 400; line-height: 1.08; letter-spacing: -1.2px; }
+    h1 .serif { font-size: 48px; color: var(--body-strong); }
+    .lead { margin: 0 0 22px; font-size: 16px; line-height: 1.6; color: var(--body); max-width: 560px; }
+    .hero-ctas { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      border: 1px solid var(--line);
+      background: var(--deep);
+      font-size: 11px;
+      color: var(--mute);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(143, 179, 143, 0.35); }
+    .pill.warn { color: var(--warn); border-color: rgba(212, 169, 106, 0.35); }
+    .terminal {
+      background: var(--deep);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .term-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: var(--soft);
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      color: var(--mute);
+    }
+    .term-body {
+      margin: 0;
+      padding: 14px;
+      font-size: 11.2px;
+      line-height: 1.65;
+      color: var(--body-strong);
+      overflow-x: auto;
+    }
+    .c-ok { color: var(--ok); }
+    .c-mute { color: var(--mute); }
+    .c-warn { color: var(--warn); }
+    .shot-frame {
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--deep);
+      padding: 8px;
+      margin-bottom: 44px;
+    }
+    .shot-frame img { width: 100%; height: auto; display: block; border-radius: 2px; border: 1px solid var(--line); }
+    .shot-cap { display: flex; justify-content: space-between; padding: 8px 4px 2px; font-size: 11.5px; color: var(--mute); flex-wrap: wrap; gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 44px; }
+    .card {
+      background: var(--deep);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 18px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 500; color: var(--ink); }
+    .card p { margin: 0; font-size: 13px; color: var(--body); line-height: 1.55; }
+    .card-tag { font-size: 10.5px; color: var(--warn); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .artifacts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .art-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 18px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+    .art-card:hover { border-color: var(--ink); }
+    .art-card h3 { margin: 0 0 3px; font-size: 14px; font-weight: 500; }
+    .art-card p { margin: 0; font-size: 12.5px; color: var(--body); }
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 18px 24px;
+      color: var(--mute);
+      font-size: 12px;
+    }
+    .foot-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 920px) {
+      .hero { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: 1fr; }
+      .artifacts { grid-template-columns: 1fr; }
+      h1 { font-size: 36px; }
+      h1 .serif { font-size: 38px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="./">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="1.5" y="4" width="17" height="12" rx="6" stroke="#f7f5f0" stroke-width="1.4" />
+          <circle cx="7" cy="10" r="2.2" fill="#f7f5f0" />
+          <line x1="11.5" y1="8.2" x2="15" y2="8.2" stroke="#c9c0ad" stroke-width="1.2" stroke-linecap="round" />
+          <line x1="11.5" y1="11.8" x2="14" y2="11.8" stroke="#aea69c" stroke-width="1.2" stroke-linecap="round" />
+        </svg>
+        <span>repro-capsule</span>
+        <span class="pill mono">v3.0</span>
+      </a>
+      <div class="nav-actions">
+        <a class="btn" href="replay-diff.html" data-i18n="nav_diff">Replay Diff</a>
+        <a class="btn" href="checkout-500-race.capsule.json" download data-i18n="nav_sample">Sample Capsule</a>
+        <button class="btn mono" id="langBtn" type="button">中 / EN</button>
+        <a class="btn btn-primary" href="https://github.com/meat-daemon-404/repro-capsule" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1 data-i18n-html="hero_title">ShadowPlay for <span class="serif">developers.</span></h1>
+        <p class="lead" data-i18n="hero_lead">
+          Zero-dependency, local-first 60-second multimodal bug ring buffer. Freeze flaky race conditions into secret-redacted, SHA-256 sealed capsules ready for humans and MCP coding agents.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="replay-diff.html" data-i18n="cta_diff">Open Live Replay Diff</a>
+          <a class="btn" href="checkout-500-race.capsule.json" download data-i18n="cta_download">Download .capsule.json</a>
+        </div>
+        <div class="badges mono">
+          <span class="pill ok">0 npm deps</span>
+          <span class="pill ok">53/53 tests</span>
+          <span class="pill ok">0 external CDNs</span>
+          <span class="pill warn">SHA-256 sealed</span>
+          <span class="pill">Node &gt;= 20</span>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="term-head mono">
+          <span>quickstart.sh</span>
+          <span>local-first · zero install</span>
+        </div>
+        <pre class="term-body mono"><span class="c-mute"># 1. Launch Warp-styled forensic viewer</span>
+$ node src/cli.js serve --port 4317
+<span class="c-ok">viewer running at http://127.0.0.1:4317 (2 capsules)</span>
+
+<span class="c-mute"># 2. Import HAR / cURL / fetch() into sealed bundle</span>
+$ node src/cli.js import-har trace.har --out bug.capsule.json
+$ node src/cli.js import-curl req.sh --out curl.capsule.json
+
+<span class="c-mute"># 3. Audit PII/secrets &amp; compare replay diffs</span>
+$ node src/cli.js redact raw.json --ledger --out clean.json
+$ node src/cli.js replay-diff base.json fixed.json --out diff.html
+<span class="c-warn">wrote html replay diff (status fixes: 1, regressions: 0)</span></pre>
+      </div>
+    </section>
+
+    <div class="shot-frame">
+      <img src="screenshot.png" alt="repro-capsule local Warp-styled forensic timeline viewer" />
+      <div class="shot-cap mono">
+        <span data-i18n="shot_caption">Local forensic viewer · checkout-500-race (26 events, 5 frames, 10 secrets redacted)</span>
+        <span>canvas #2b2622 · zero external CDNs</span>
+      </div>
+    </div>
+
+    <section class="grid">
+      <article class="card">
+        <div class="card-tag mono">01 · Capture</div>
+        <h3 data-i18n="c1_t">60s Multimodal Ring Buffer</h3>
+        <p data-i18n="c1_p">Correlates console logs, HTTP/CDP calls, DOM actions, runtime errors, git dirty diffs, and lightweight SVG UI frames under strict age/count/byte caps.</p>
+      </article>
+      <article class="card">
+        <div class="card-tag mono">02 · Import</div>
+        <h3 data-i18n="c2_t">HAR 1.2 · cURL · fetch()</h3>
+        <p data-i18n="c2_p">Turns DevTools HAR exports, multiline bash curl commands, and JS fetch() snippets (zero eval) into deterministic SHA-256 sealed capsules.</p>
+      </article>
+      <article class="card">
+        <div class="card-tag mono">03 · Privacy</div>
+        <h3 data-i18n="c3_t">Secret, JWT &amp; PII Audit Ledger</h3>
+        <p data-i18n="c3_p">Recursively scrubs Bearer/JWTs, API keys, Cookies, URL credentials, emails, SSNs, CN IDs, phones, and Luhn cards — emitting a zero-secret audit ledger.</p>
+      </article>
+      <article class="card">
+        <div class="card-tag mono">04 · Compare</div>
+        <h3 data-i18n="c4_t">HTTP Replay Diff HTML</h3>
+        <p data-i18n="c4_p">Pinpoints status regressions/fixes, P50/P95 latency deltas, and header/body JSON diffs in a portable Warp-dark side-by-side HTML report.</p>
+      </article>
+      <article class="card">
+        <div class="card-tag mono">05 · Agents</div>
+        <h3 data-i18n="c5_t">Stdio JSON-RPC 2.0 MCP Server</h3>
+        <p data-i18n="c5_p">Exposes list_capsules, get_capsule_summary, query_capsule_events, and export_repro_script directly to Claude Code, Codex, Cursor, and Antigravity.</p>
+      </article>
+      <article class="card">
+        <div class="card-tag mono">06 · Export</div>
+        <h3 data-i18n="c6_t">Markdown · Playwright · cURL · fetch()</h3>
+        <p data-i18n="c6_p">Generates issue-ready bug tickets with DNS/Connect/Wait/Receive timing tables, P50/P95 latency summaries, and runnable reproduction scripts.</p>
+      </article>
+    </section>
+
+    <section class="artifacts">
+      <a class="art-card" href="replay-diff.html">
+        <div>
+          <h3 data-i18n="a1_t">Sample HTTP Replay Diff Report</h3>
+          <p data-i18n="a1_p">checkout-500-race vs checkout-200-fixed · inline SVG latency chart + outcome filters</p>
+        </div>
+        <span class="mono">→</span>
+      </a>
+      <a class="art-card" href="checkout-500-race.capsule.json" download>
+        <div>
+          <h3 data-i18n="a2_t">Sample Sealed Bug Capsule</h3>
+          <p data-i18n="a2_p">checkout-500-race.capsule.json · 26 events · SHA-256 verified · 10 secrets scrubbed</p>
+        </div>
+        <span class="mono">↓</span>
+      </a>
+    </section>
+  </main>
+
+  <footer class="mono">
+    <div class="foot-inner">
+      <span>repro-capsule v3.0 · MIT License · meat-daemon-404</span>
+      <span>100% local-first · zero npm dependencies · zero external CDNs</span>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const i18n = {
+        en: {
+          nav_diff: 'Replay Diff',
+          nav_sample: 'Sample Capsule',
+          hero_title: 'ShadowPlay for <span class="serif">developers.</span>',
+          hero_lead: 'Zero-dependency, local-first 60-second multimodal bug ring buffer. Freeze flaky race conditions into secret-redacted, SHA-256 sealed capsules ready for humans and MCP coding agents.',
+          cta_diff: 'Open Live Replay Diff',
+          cta_download: 'Download .capsule.json',
+          shot_caption: 'Local forensic viewer · checkout-500-race (26 events, 5 frames, 10 secrets redacted)',
+          c1_t: '60s Multimodal Ring Buffer',
+          c1_p: 'Correlates console logs, HTTP/CDP calls, DOM actions, runtime errors, git dirty diffs, and lightweight SVG UI frames under strict age/count/byte caps.',
+          c2_t: 'HAR 1.2 · cURL · fetch()',
+          c2_p: 'Turns DevTools HAR exports, multiline bash curl commands, and JS fetch() snippets (zero eval) into deterministic SHA-256 sealed capsules.',
+          c3_t: 'Secret, JWT & PII Audit Ledger',
+          c3_p: 'Recursively scrubs Bearer/JWTs, API keys, Cookies, URL credentials, emails, SSNs, CN IDs, phones, and Luhn cards — emitting a zero-secret audit ledger.',
+          c4_t: 'HTTP Replay Diff HTML',
+          c4_p: 'Pinpoints status regressions/fixes, P50/P95 latency deltas, and header/body JSON diffs in a portable Warp-dark side-by-side HTML report.',
+          c5_t: 'Stdio JSON-RPC 2.0 MCP Server',
+          c5_p: 'Exposes list_capsules, get_capsule_summary, query_capsule_events, and export_repro_script directly to Claude Code, Codex, Cursor, and Antigravity.',
+          c6_t: 'Markdown · Playwright · cURL · fetch()',
+          c6_p: 'Generates issue-ready bug tickets with DNS/Connect/Wait/Receive timing tables, P50/P95 latency summaries, and runnable reproduction scripts.',
+          a1_t: 'Sample HTTP Replay Diff Report',
+          a1_p: 'checkout-500-race vs checkout-200-fixed · inline SVG latency chart + outcome filters',
+          a2_t: 'Sample Sealed Bug Capsule',
+          a2_p: 'checkout-500-race.capsule.json · 26 events · SHA-256 verified · 10 secrets scrubbed',
+        },
+        zh: {
+          nav_diff: '回放对比报告',
+          nav_sample: '示例胶囊下载',
+          hero_title: '开发者的 <span class="serif">ShadowPlay.</span>',
+          hero_lead: '零依赖、本地优先的 60 秒多模态 Bug 环形缓冲区。一键将偶发竞态故障冻结为自动脱敏、SHA-256 密封的可复现取证包，直连人类与 MCP 编程智能体。',
+          cta_diff: '查看在线回放 Diff 报告',
+          cta_download: '下载 .capsule.json',
+          shot_caption: '本地取证时间轴 · checkout-500-race（26 事件 · 5 帧截图 · 已脱敏 10 项凭据）',
+          c1_t: '60 秒多模态环形缓冲',
+          c1_p: '自动关联控制台日志、HTTP/CDP 请求、DOM 操作、运行时报错、Git 脏区 Diff 与轻量 SVG 画面帧，并受严格时间窗/数量/内存上限保护。',
+          c2_t: 'HAR 1.2 · cURL · fetch() 导入',
+          c2_p: '支持把 DevTools HAR 导出、多行 cURL 脚本与 JS fetch() 片段（零 eval）直接转为可校验的 SHA-256 密封胶囊。',
+          c3_t: '密钥 / JWT / PII 脱敏审计账本',
+          c3_p: '递归清洗 Bearer/JWT、API Key、Cookie、URL 凭据、邮箱、SSN、身份证、手机号与 Luhn 校验银行卡，并输出零原文泄露的审计账本。',
+          c4_t: '零 CDN HTTP 回放对比 HTML',
+          c4_p: '逐条比对状态码回归/修复、P50/P95 延迟变化与响应体字段 Diff，输出自包含 Warp 暖暗色并排对比报告。',
+          c5_t: 'Stdio JSON-RPC 2.0 MCP 服务',
+          c5_p: '开箱提供 list_capsules、get_capsule_summary、query_capsule_events 与 export_repro_script 四大工具，无缝接入 AI 编程助手。',
+          c6_t: 'Markdown · Playwright · cURL · fetch()',
+          c6_p: '一键生成含 DNS/建连/TTFB/接收分段表、P50/P95 延迟统计与可执行复现脚本的 Issue 级 Bug 工单。',
+          a1_t: '示例 HTTP 回放对比报告',
+          a1_p: 'checkout-500-race 对比 checkout-200-fixed · 内联 SVG 延迟图与结果筛选',
+          a2_t: '示例密封 Bug 胶囊',
+          a2_p: 'checkout-500-race.capsule.json · 26 事件 · SHA-256 已验证 · 10 项凭据已脱敏',
+        },
+      };
+
+      let lang = 'en';
+      const btn = document.getElementById('langBtn');
+      function render() {
+        const dict = i18n[lang];
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const k = el.getAttribute('data-i18n');
+          if (dict[k]) el.textContent = dict[k];
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+          const k = el.getAttribute('data-i18n-html');
+          if (dict[k]) el.innerHTML = dict[k];
+        });
+        btn.textContent = lang === 'en' ? '中 / EN' : 'EN / 中';
+      }
+      btn.addEventListener('click', () => {
+        lang = lang === 'en' ? 'zh' : 'en';
+        render();
+      });
+    })();
+  </script>
+</body>
+</html>

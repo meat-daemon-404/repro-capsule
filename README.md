@@ -1,6 +1,12 @@
 # repro-capsule
 
-**ShadowPlay for Developers** — a zero-dependency, local-first 60-second multimodal bug ring buffer, secret-redacting SHA-256 forensic bundle exporter, MCP JSON-RPC server, and Warp-styled dark timeline viewer.
+[![CI](https://github.com/meat-daemon-404/repro-capsule/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/meat-daemon-404/repro-capsule/actions/workflows/ci.yml)
+[![GitHub Pages](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-f7f5f0?labelColor=2b2622)](https://meat-daemon-404.github.io/repro-capsule/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-8fb38f?labelColor=2b2622)](LICENSE)
+
+**Live Demo & Sample Replay Diff:** https://meat-daemon-404.github.io/repro-capsule/ · [HTTP Replay Diff](https://meat-daemon-404.github.io/repro-capsule/replay-diff.html)
+
+**ShadowPlay for Developers** — a zero-dependency, local-first 60-second multimodal bug ring buffer, secret/JWT/PII redacting SHA-256 forensic bundle exporter, HAR/cURL/fetch importer, MCP JSON-RPC server, and Warp-styled dark timeline viewer.
 
 - **0 external npm dependencies** (pure Node.js `>=20` ESM + vanilla HTML/CSS/JS)
 - **0 external CDNs** (strict `default-src 'self'` CSP, inline SVG frame thumbnails & waterfall bars)
