@@ -16,6 +16,9 @@ import {
   verifyCapsule,
 } from './core/capsule.js';
 import { importHarFile } from './core/har_importer.js';
+import { importCurlFile, importFetchFile } from './core/curl_fetch.js';
+import { redactWithAuditLedger } from './core/redactor.js';
+import { diffCapsulesHttp, renderReplayDiffHtml } from './core/replay_diff.js';
 import { generateReproTicket, startMcpStdioServer } from './core/mcp_export.js';
 import { createRegistry, createServer } from './server.js';
 
@@ -51,9 +54,13 @@ Usage:
   node src/cli.js serve      [--port 4317] [--host 127.0.0.1] [--dir ./artifacts] [--no-demo]
   node src/cli.js demo       [--id checkout-500-race] [--out ./artifacts/checkout-500-race.capsule.json]
   node src/cli.js freeze     --input <events.json> --out <file.capsule.json> [--title "..."] [--window-ms 60000]
-  node src/cli.js import-har <file.har> --out <file.capsule.json> [--include-static] [--id "..."] [--title "..."]
-  node src/cli.js verify     <file.capsule.json>
-  node src/cli.js export     <file.capsule.json|demo-id> [--format markdown|playwright|curl] [--out <path>]
+  node src/cli.js import-har   <file.har> --out <file.capsule.json> [--include-static] [--id "..."] [--title "..."]
+  node src/cli.js import-curl  <file.sh>  --out <file.capsule.json> [--id "..."] [--title "..."]
+  node src/cli.js import-fetch <file.js>  --out <file.capsule.json> [--id "..."] [--title "..."]
+  node src/cli.js redact       <input.json> [--out <clean.json>] [--ledger] [--no-pii]
+  node src/cli.js replay-diff  <base> <candidate> [--format html|json] [--out <report.html>]
+  node src/cli.js verify       <file.capsule.json>
+  node src/cli.js export       <file.capsule.json|demo-id> [--format markdown|playwright|curl|fetch] [--out <path>]
   node src/cli.js list       [--dir ./artifacts] [--no-demo]
   node src/cli.js mcp        [--dir ./artifacts] [--no-demo]
 `);
@@ -167,6 +174,67 @@ async function main() {
     return;
   }
 
+  if (cmd === 'import-curl' || cmd === 'import-fetch') {
+    const inputPath = positionals[1] || flags.input;
+    const out = flags.out;
+    if (!inputPath || !out) {
+      throw new Error(`${cmd} requires <file> and --out <file.capsule.json>`);
+    }
+    const opts = {
+      id: flags.id ? String(flags.id) : undefined,
+      title: flags.title ? String(flags.title) : undefined,
+    };
+    const { capsule, importedCount } = cmd === 'import-curl'
+      ? importCurlFile(String(inputPath), opts)
+      : importFetchFile(String(inputPath), opts);
+    const saved = saveCapsule(capsule, String(out));
+    process.stdout.write(
+      `Imported ${importedCount} request(s) -> ${saved} (redacted: ${capsule.redaction.count}, sha256=${capsule.integrity.sha256})\n`
+    );
+    return;
+  }
+
+  if (cmd === 'redact') {
+    const inputPath = positionals[1] || flags.input;
+    if (!inputPath) throw new Error('redact requires <input.json>');
+    const raw = JSON.parse(fs.readFileSync(path.resolve(String(inputPath)), 'utf8'));
+    const result = redactWithAuditLedger(raw, { includePii: !flags['no-pii'] });
+    const output = flags.ledger
+      ? JSON.stringify({ summary: result.summary, ledger: result.ledger, data: result.value }, null, 2)
+      : JSON.stringify(result.value, null, 2);
+    if (flags.out) {
+      const abs = path.resolve(String(flags.out));
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, `${output}\n`, 'utf8');
+      process.stdout.write(`Redacted ${result.count} item(s) across ${result.summary.totalPaths} path(s) -> ${abs}\n`);
+    } else {
+      process.stdout.write(`${output}\n`);
+    }
+    return;
+  }
+
+  if (cmd === 'replay-diff') {
+    const baseCap = resolveCapsuleInput(positionals[1]);
+    const candCap = resolveCapsuleInput(positionals[2]);
+    const format = String(flags.format || 'html').toLowerCase();
+    if (format !== 'html' && format !== 'json') {
+      throw new Error(`Unsupported --format "${format}". Expected html or json.`);
+    }
+    const diff = diffCapsulesHttp(baseCap, candCap);
+    const content = format === 'json'
+      ? `${JSON.stringify(diff, null, 2)}\n`
+      : renderReplayDiffHtml(diff);
+    if (flags.out) {
+      const abs = path.resolve(String(flags.out));
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, content, 'utf8');
+      process.stdout.write(`Wrote ${format} replay diff (${diff.summary.totalPairs} pairs) -> ${abs}\n`);
+    } else {
+      process.stdout.write(content);
+    }
+    return;
+  }
+
   if (cmd === 'verify') {
     const target = positionals[1];
     if (!target) throw new Error('verify requires <file.capsule.json>');
@@ -188,8 +256,8 @@ async function main() {
     const target = positionals[1];
     const capsule = resolveCapsuleInput(target);
     const format = String(flags.format || 'markdown').toLowerCase();
-    if (!['markdown', 'playwright', 'curl'].includes(format)) {
-      throw new Error(`Unsupported --format "${format}". Expected markdown, playwright, or curl.`);
+    if (!['markdown', 'playwright', 'curl', 'fetch'].includes(format)) {
+      throw new Error(`Unsupported --format "${format}". Expected markdown, playwright, curl, or fetch.`);
     }
     const content = generateReproTicket(capsule, {
       format,

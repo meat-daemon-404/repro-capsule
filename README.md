@@ -34,17 +34,28 @@ node src/cli.js demo --out artifacts/checkout-500-race.capsule.json
 node src/cli.js import-har session.har --out artifacts/session.capsule.json --title "Checkout HAR trace"
 # (Static assets like CSS/JS/images/fonts are filtered by default; pass --include-static to keep them.)
 
+# Import pasted cURL commands or JS fetch() snippets (no eval, auto-redacted & SHA-256 sealed)
+node src/cli.js import-curl req.sh --out artifacts/curl.capsule.json
+node src/cli.js import-fetch req.js --out artifacts/fetch.capsule.json
+
+# Run recursive secret/JWT/PII redaction with a zero-secret audit ledger
+node src/cli.js redact raw.json --out clean.json --ledger
+
+# Generate a zero-CDN side-by-side HTTP replay diff HTML report (or JSON)
+node src/cli.js replay-diff checkout-500-race auth-token-expiry-loop --out replay-diff.html
+
 # Freeze a custom JSON event array into a redacted, SHA-256 sealed capsule
 node src/cli.js freeze --input events.json --out bug.capsule.json --title "Checkout race" --window-ms 60000
 
 # Verify SHA-256 integrity & detect tampering (exits 0 if valid, 1 if tampered)
 node src/cli.js verify artifacts/checkout-500-race.capsule.json
 
-# Export a runnable reproduction artifact (markdown | playwright | curl)
+# Export a runnable reproduction artifact (markdown | playwright | curl | fetch)
 # Includes HTTP Request Timing Summary Table + P50/P95/Max latency stats
 node src/cli.js export artifacts/checkout-500-race.capsule.json --format markdown
 node src/cli.js export checkout-500-race --format playwright --out repro.spec.mjs
 node src/cli.js export checkout-500-race --format curl --out repro.sh
+node src/cli.js export checkout-500-race --format fetch --out repro.mjs
 
 # List available capsules
 node src/cli.js list --dir artifacts

@@ -21,6 +21,7 @@ import {
   filterCapsuleEvents,
   generateReproTicket,
 } from './core/mcp_export.js';
+import { diffCapsulesHttp, renderReplayDiffHtml } from './core/replay_diff.js';
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PUBLIC_DIR = path.resolve(MODULE_DIR, '..', 'public');
@@ -229,6 +230,26 @@ export function createServer({
         return;
       }
 
+      const diffMatch = pathname.match(/^\/api\/capsules\/([^/]+)\/diff\/([^/]+)$/);
+      if (diffMatch && method === 'GET') {
+        const baseCap = registry.get(diffMatch[1]);
+        const candCap = registry.get(diffMatch[2]);
+        if (!baseCap || !candCap) {
+          sendJson(res, 404, { error: 'One or both capsules not found for diff.' });
+          return;
+        }
+        const format = (url.searchParams.get('format') || 'json').toLowerCase();
+        const diff = diffCapsulesHttp(baseCap, candCap);
+        if (format === 'html') {
+          sendText(res, 200, renderReplayDiffHtml(diff), 'text/html; charset=utf-8', {
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;",
+          });
+          return;
+        }
+        sendJson(res, 200, diff);
+        return;
+      }
+
       const capsuleMatch = pathname.match(/^\/api\/capsules\/([^/]+)(?:\/(verify|export|ticket|events))?$/);
       if (capsuleMatch && method === 'GET') {
         const id = capsuleMatch[1];
@@ -259,7 +280,7 @@ export function createServer({
 
         if (sub === 'ticket') {
           const format = (url.searchParams.get('format') || 'markdown').toLowerCase();
-          if (!['markdown', 'playwright', 'curl'].includes(format)) {
+          if (!['markdown', 'playwright', 'curl', 'fetch'].includes(format)) {
             sendJson(res, 400, { error: `Unsupported format: ${format}` });
             return;
           }

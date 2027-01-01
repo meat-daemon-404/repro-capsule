@@ -6,6 +6,7 @@
 
 import readline from 'node:readline';
 import { verifyCapsule } from './capsule.js';
+import { generateFetchScript } from './curl_fetch.js';
 
 function formatRelMs(ms) {
   const sec = (Number(ms || 0) / 1000).toFixed(2);
@@ -268,6 +269,7 @@ export function generateReproTicket(capsule, options = {}) {
   const format = (options.format || 'markdown').toLowerCase();
   if (format === 'playwright') return generatePlaywrightScript(capsule, options);
   if (format === 'curl') return generateCurlScript(capsule, options);
+  if (format === 'fetch') return generateFetchScript(capsule, options);
 
   const info = summarizeCapsule(capsule);
   const startTs = capsule.summary?.startTs ?? 0;
