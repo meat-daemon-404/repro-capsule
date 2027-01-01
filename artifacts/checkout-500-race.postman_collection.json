@@ -1,0 +1,787 @@
+{
+  "info": {
+    "_postman_id": "c45827e7-d747-470b-a41c-bfa84c2cf326",
+    "name": "repro-capsule: Checkout 500 Double-Submit Race Condition",
+    "description": "Applying SPRING25 then double-clicking Place Order within 180ms triggers two concurrent POST /api/v2/checkout/charge calls sharing idem_8f3a19c0. Order ord_99214 succeeds (201) while the duplicate hits a PostgreSQL unique-constraint violation (500) and leaves the checkout UI desynced.\n\nCapsule ID: checkout-500-race\nSHA-256: 6b8e9bcb15a45730269b1a277f608804e4a2caa541d7192fbbe3182f2ac80297\nRedacted secrets: 10",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "[01] GET /api/v2/cart (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "authorization",
+            "value": "Bearer [REDACTED:authorization]",
+            "type": "text"
+          },
+          {
+            "key": "cookie",
+            "value": "session=[REDACTED:cookie]; csrftoken=[REDACTED:cookie]",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/cart?include=items%2Cinventory",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "cart"
+          ],
+          "query": [
+            {
+              "key": "include",
+              "value": "items,inventory"
+            }
+          ]
+        },
+        "description": "Captured at T+2.35s · original status 200 (118ms) · initiator: src/pages/Checkout.tsx:28"
+      },
+      "response": [
+        {
+          "name": "Captured 200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "authorization",
+                "value": "Bearer [REDACTED:authorization]",
+                "type": "text"
+              },
+              {
+                "key": "cookie",
+                "value": "session=[REDACTED:cookie]; csrftoken=[REDACTED:cookie]",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/cart?include=items%2Cinventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "cart"
+              ],
+              "query": [
+                {
+                  "key": "include",
+                  "value": "items,inventory"
+                }
+              ]
+            },
+            "description": "Captured at T+2.35s · original status 200 (118ms) · initiator: src/pages/Checkout.tsx:28"
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "content-type",
+              "value": "application/json",
+              "type": "text"
+            },
+            {
+              "key": "x-request-id",
+              "value": "req_cart_01",
+              "type": "text"
+            }
+          ],
+          "body": "{\n  \"cartId\": \"cart_4821\",\n  \"items\": 2,\n  \"subtotalCents\": 18400,\n  \"currency\": \"USD\"\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[02] GET /api/v2/inventory/sku-4821 (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/inventory/sku-4821",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "inventory",
+            "sku-4821"
+          ]
+        },
+        "description": "Captured at T+4.90s · original status 200 (84ms) · initiator: src/hooks/useInventory.ts:19"
+      },
+      "response": [
+        {
+          "name": "Captured 200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/inventory/sku-4821",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "inventory",
+                "sku-4821"
+              ]
+            },
+            "description": "Captured at T+4.90s · original status 200 (84ms) · initiator: src/hooks/useInventory.ts:19"
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [],
+          "body": "{\n  \"sku\": \"sku-4821\",\n  \"inStock\": true,\n  \"reserved\": 2,\n  \"available\": 7\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[03] POST /api/v2/promo/validate (200)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "content-type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "authorization",
+            "value": "Bearer [REDACTED:authorization]",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/promo/validate?api_key=%5BREDACTED%3Astripe-key%5D",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "promo",
+            "validate"
+          ],
+          "query": [
+            {
+              "key": "api_key",
+              "value": "[REDACTED:stripe-key]"
+            }
+          ]
+        },
+        "description": "Captured at T+18.98s · original status 200 (162ms) · initiator: src/hooks/useCheckout.ts:48",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"code\": \"SPRING25\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [
+        {
+          "name": "Captured 200 OK",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "authorization",
+                "value": "Bearer [REDACTED:authorization]",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/promo/validate?api_key=%5BREDACTED%3Astripe-key%5D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "promo",
+                "validate"
+              ],
+              "query": [
+                {
+                  "key": "api_key",
+                  "value": "[REDACTED:stripe-key]"
+                }
+              ]
+            },
+            "description": "Captured at T+18.98s · original status 200 (162ms) · initiator: src/hooks/useCheckout.ts:48",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"code\": \"SPRING25\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [],
+          "body": "{\n  \"valid\": true,\n  \"discountCents\": 4600,\n  \"totalCents\": 13800,\n  \"lockExpiresInMs\": 30000\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[04] POST /api/v2/promo/revalidate (200)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/promo/revalidate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "promo",
+            "revalidate"
+          ]
+        },
+        "description": "Captured at T+46.94s · original status 200 (245ms) · initiator: src/hooks/useCheckout.ts:46",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"code\": \"SPRING25\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [
+        {
+          "name": "Captured 200 OK",
+          "originalRequest": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/promo/revalidate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "promo",
+                "revalidate"
+              ]
+            },
+            "description": "Captured at T+46.94s · original status 200 (245ms) · initiator: src/hooks/useCheckout.ts:46",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"code\": \"SPRING25\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [],
+          "body": "{\n  \"valid\": true,\n  \"locked\": true\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[05] POST /api/v2/promo/revalidate (409)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/promo/revalidate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "promo",
+            "revalidate"
+          ]
+        },
+        "description": "Captured at T+47.12s · original status 409 (112ms) · initiator: src/hooks/useCheckout.ts:46",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"code\": \"SPRING25\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [
+        {
+          "name": "Captured 409 Conflict",
+          "originalRequest": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/promo/revalidate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "promo",
+                "revalidate"
+              ]
+            },
+            "description": "Captured at T+47.12s · original status 409 (112ms) · initiator: src/hooks/useCheckout.ts:46",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"code\": \"SPRING25\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Conflict",
+          "code": 409,
+          "_postman_previewlanguage": "json",
+          "header": [],
+          "body": "{\n  \"error\": \"PROMO_LOCK_HELD\",\n  \"retryAfterMs\": 150\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 409\", function () {",
+              "  pm.response.to.have.status(409);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[06] POST /api/v2/checkout/charge (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "content-type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "x-idempotency-key",
+            "value": "idem_8f3a19c0",
+            "type": "text"
+          },
+          {
+            "key": "authorization",
+            "value": "Bearer [REDACTED:authorization]",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/checkout/charge",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "checkout",
+            "charge"
+          ]
+        },
+        "description": "Captured at T+47.19s · original status 201 (412ms) · initiator: src/hooks/useCheckout.ts:54",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"promoCode\": \"SPRING25\",\n  \"idempotencyKey\": \"idem_8f3a19c0\",\n  \"amountCents\": 13800\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [
+        {
+          "name": "Captured 201 Created",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-idempotency-key",
+                "value": "idem_8f3a19c0",
+                "type": "text"
+              },
+              {
+                "key": "authorization",
+                "value": "Bearer [REDACTED:authorization]",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/checkout/charge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "checkout",
+                "charge"
+              ]
+            },
+            "description": "Captured at T+47.19s · original status 201 (412ms) · initiator: src/hooks/useCheckout.ts:54",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"promoCode\": \"SPRING25\",\n  \"idempotencyKey\": \"idem_8f3a19c0\",\n  \"amountCents\": 13800\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Created",
+          "code": 201,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "x-request-id",
+              "value": "req_chg_01",
+              "type": "text"
+            }
+          ],
+          "body": "{\n  \"orderId\": \"ord_99214\",\n  \"chargedCents\": 13800,\n  \"status\": \"paid\"\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 201\", function () {",
+              "  pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[07] POST /api/v2/checkout/charge (500)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "content-type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "x-idempotency-key",
+            "value": "idem_8f3a19c0",
+            "type": "text"
+          },
+          {
+            "key": "authorization",
+            "value": "Bearer [REDACTED:authorization]",
+            "type": "text"
+          },
+          {
+            "key": "cookie",
+            "value": "session=[REDACTED:cookie]",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/checkout/charge",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "checkout",
+            "charge"
+          ]
+        },
+        "description": "Captured at T+47.27s · original status 500 (186ms) · initiator: src/hooks/useCheckout.ts:54",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"promoCode\": \"SPRING25\",\n  \"idempotencyKey\": \"idem_8f3a19c0\",\n  \"amountCents\": 13800\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [
+        {
+          "name": "Captured 500 Internal Server Error",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "content-type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-idempotency-key",
+                "value": "idem_8f3a19c0",
+                "type": "text"
+              },
+              {
+                "key": "authorization",
+                "value": "Bearer [REDACTED:authorization]",
+                "type": "text"
+              },
+              {
+                "key": "cookie",
+                "value": "session=[REDACTED:cookie]",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/checkout/charge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "checkout",
+                "charge"
+              ]
+            },
+            "description": "Captured at T+47.27s · original status 500 (186ms) · initiator: src/hooks/useCheckout.ts:54",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cartId\": \"cart_4821\",\n  \"promoCode\": \"SPRING25\",\n  \"idempotencyKey\": \"idem_8f3a19c0\",\n  \"amountCents\": 13800\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "status": "Internal Server Error",
+          "code": 500,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "x-request-id",
+              "value": "req_chg_02",
+              "type": "text"
+            },
+            {
+              "key": "content-type",
+              "value": "application/json",
+              "type": "text"
+            }
+          ],
+          "body": "{\n  \"error\": \"UNIQUE_CONSTRAINT_VIOLATION\",\n  \"detail\": \"duplicate key value violates unique constraint \\\"orders_idempotency_key_idx\\\"\",\n  \"requestId\": \"req_chg_02\"\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 500\", function () {",
+              "  pm.response.to.have.status(500);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "[08] GET /api/v2/cart (200)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v2/cart?include=items",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v2",
+            "cart"
+          ],
+          "query": [
+            {
+              "key": "include",
+              "value": "items"
+            }
+          ]
+        },
+        "description": "Captured at T+57.11s · original status 200 (92ms) · initiator: src/pages/Checkout.tsx:88"
+      },
+      "response": [
+        {
+          "name": "Captured 200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/cart?include=items",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "cart"
+              ],
+              "query": [
+                {
+                  "key": "include",
+                  "value": "items"
+                }
+              ]
+            },
+            "description": "Captured at T+57.11s · original status 200 (92ms) · initiator: src/pages/Checkout.tsx:88"
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [],
+          "body": "{\n  \"cartId\": \"cart_4821\",\n  \"items\": 0,\n  \"completedOrderId\": \"ord_99214\"\n}"
+        }
+      ],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Captured response status is 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

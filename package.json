@@ -1,7 +1,7 @@
 {
   "name": "repro-capsule",
-  "version": "3.0.0",
-  "description": "Zero-dependency, local-first ShadowPlay for developers: 60-second multimodal bug ring buffer, HAR/cURL/fetch importers, secret/PII/JWT redaction with audit ledger, SHA-256 forensic bundles, HTTP replay diff HTML, MCP server, and Warp-styled timeline viewer.",
+  "version": "3.1.0",
+  "description": "Zero-dependency, local-first ShadowPlay for developers: 60-second multimodal bug ring buffer, HAR/cURL/fetch importers, secret/PII/JWT redaction with audit ledger, SHA-256 forensic bundles, Postman v2.1 & OpenAPI 3.0 exporters, HTTP replay diff HTML, MCP server, and Warp-styled timeline viewer.",
   "type": "module",
   "main": "./src/core/capsule.js",
   "bin": {
@@ -13,6 +13,7 @@
     "./redactor": "./src/core/redactor.js",
     "./har-importer": "./src/core/har_importer.js",
     "./curl-fetch": "./src/core/curl_fetch.js",
+    "./api-export": "./src/core/api_export.js",
     "./replay-diff": "./src/core/replay_diff.js",
     "./mcp": "./src/core/mcp_export.js",
     "./server": "./src/server.js"
@@ -23,7 +24,7 @@
     "verify:demo": "node src/cli.js verify artifacts/checkout-500-race.capsule.json",
     "mcp": "node src/cli.js mcp",
     "test": "node --test test/*.test.js",
-    "check": "node --check src/core/ring_buffer.js && node --check src/core/redactor.js && node --check src/core/capsule.js && node --check src/core/har_importer.js && node --check src/core/curl_fetch.js && node --check src/core/replay_diff.js && node --check src/core/mcp_export.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
+    "check": "node --check src/core/ring_buffer.js && node --check src/core/redactor.js && node --check src/core/capsule.js && node --check src/core/har_importer.js && node --check src/core/curl_fetch.js && node --check src/core/api_export.js && node --check src/core/replay_diff.js && node --check src/core/mcp_export.js && node --check src/server.js && node --check src/cli.js && node --check public/app.js"
   },
   "keywords": [
     "debugging",

@@ -27,6 +27,11 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Assemble static site
         run: |
           mkdir -p _site
@@ -34,6 +39,8 @@ jobs:
           cp docs/screenshot.png _site/screenshot.png
           cp artifacts/replay-diff.html _site/replay-diff.html
           cp artifacts/checkout-500-race.capsule.json _site/checkout-500-race.capsule.json
+          node src/cli.js export artifacts/checkout-500-race.capsule.json --format postman --out _site/checkout-500-race.postman_collection.json
+          node src/cli.js export artifacts/checkout-500-race.capsule.json --format openapi --out _site/checkout-500-race.openapi.json
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

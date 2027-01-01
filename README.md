@@ -4,7 +4,7 @@
 [![GitHub Pages](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-f7f5f0?labelColor=2b2622)](https://meat-daemon-404.github.io/repro-capsule/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-8fb38f?labelColor=2b2622)](LICENSE)
 
-**Live Demo & Sample Replay Diff:** https://meat-daemon-404.github.io/repro-capsule/ · [HTTP Replay Diff](https://meat-daemon-404.github.io/repro-capsule/replay-diff.html)
+**Live Demo & Sample Exports:** https://meat-daemon-404.github.io/repro-capsule/ · [HTTP Replay Diff](https://meat-daemon-404.github.io/repro-capsule/replay-diff.html) · [Postman v2.1](https://meat-daemon-404.github.io/repro-capsule/checkout-500-race.postman_collection.json) · [OpenAPI 3.0.3](https://meat-daemon-404.github.io/repro-capsule/checkout-500-race.openapi.json)
 
 **ShadowPlay for Developers** — a zero-dependency, local-first 60-second multimodal bug ring buffer, secret/JWT/PII redacting SHA-256 forensic bundle exporter, HAR/cURL/fetch importer, MCP JSON-RPC server, and Warp-styled dark timeline viewer.
 
@@ -56,12 +56,14 @@ node src/cli.js freeze --input events.json --out bug.capsule.json --title "Check
 # Verify SHA-256 integrity & detect tampering (exits 0 if valid, 1 if tampered)
 node src/cli.js verify artifacts/checkout-500-race.capsule.json
 
-# Export a runnable reproduction artifact (markdown | playwright | curl | fetch)
+# Export a runnable reproduction artifact (markdown | playwright | curl | fetch | postman | openapi)
 # Includes HTTP Request Timing Summary Table + P50/P95/Max latency stats
 node src/cli.js export artifacts/checkout-500-race.capsule.json --format markdown
 node src/cli.js export checkout-500-race --format playwright --out repro.spec.mjs
 node src/cli.js export checkout-500-race --format curl --out repro.sh
 node src/cli.js export checkout-500-race --format fetch --out repro.mjs
+node src/cli.js export checkout-500-race --format postman --out collection.postman_collection.json
+node src/cli.js export checkout-500-race --format openapi --out api.openapi.json
 
 # List available capsules
 node src/cli.js list --dir artifacts

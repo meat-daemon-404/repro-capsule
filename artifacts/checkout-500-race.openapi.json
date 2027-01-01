@@ -1,0 +1,411 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Checkout 500 Double-Submit Race Condition (OpenAPI Stub)",
+    "version": "1.0.0",
+    "description": "Inferred from repro-capsule \"checkout-500-race\" (SHA-256: 6b8e9bcb15a45730269b1a277f608804e4a2caa541d7192fbbe3182f2ac80297). Secrets and PII were redacted before export."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000"
+    }
+  ],
+  "paths": {
+    "/api/v2/cart": {
+      "get": {
+        "summary": "GET /api/v2/cart",
+        "operationId": "get_api_v2_cart",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cartId": {
+                      "type": "string",
+                      "example": "cart_4821"
+                    },
+                    "items": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "subtotalCents": {
+                      "type": "integer",
+                      "example": 18400
+                    },
+                    "currency": {
+                      "type": "string",
+                      "example": "USD"
+                    }
+                  },
+                  "required": [
+                    "cartId",
+                    "currency",
+                    "items",
+                    "subtotalCents"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "items,inventory"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v2/checkout/charge": {
+      "post": {
+        "summary": "POST /api/v2/checkout/charge",
+        "operationId": "post_api_v2_checkout_charge",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderId": {
+                      "type": "string",
+                      "example": "ord_99214"
+                    },
+                    "chargedCents": {
+                      "type": "integer",
+                      "example": 13800
+                    },
+                    "status": {
+                      "type": "string",
+                      "example": "paid"
+                    }
+                  },
+                  "required": [
+                    "chargedCents",
+                    "orderId",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "UNIQUE_CONSTRAINT_VIOLATION"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "example": "duplicate key value violates unique constraint \"orders_idempotency_key_idx\""
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "example": "req_chg_02"
+                    }
+                  },
+                  "required": [
+                    "detail",
+                    "error",
+                    "requestId"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cartId": {
+                    "type": "string",
+                    "example": "cart_4821"
+                  },
+                  "promoCode": {
+                    "type": "string",
+                    "example": "SPRING25"
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "example": "idem_8f3a19c0"
+                  },
+                  "amountCents": {
+                    "type": "integer",
+                    "example": 13800
+                  }
+                },
+                "required": [
+                  "amountCents",
+                  "cartId",
+                  "idempotencyKey",
+                  "promoCode"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v2/inventory/{id}": {
+      "get": {
+        "summary": "GET /api/v2/inventory/{id}",
+        "operationId": "get_api_v2_inventory_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sku": {
+                      "type": "string",
+                      "example": "sku-4821"
+                    },
+                    "inStock": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "reserved": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "available": {
+                      "type": "integer",
+                      "example": 7
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "inStock",
+                    "reserved",
+                    "sku"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v2/promo/revalidate": {
+      "post": {
+        "summary": "POST /api/v2/promo/revalidate",
+        "operationId": "post_api_v2_promo_revalidate",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "locked": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "locked",
+                    "valid"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "PROMO_LOCK_HELD"
+                    },
+                    "retryAfterMs": {
+                      "type": "integer",
+                      "example": 150
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "retryAfterMs"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cartId": {
+                    "type": "string",
+                    "example": "cart_4821"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "SPRING25"
+                  }
+                },
+                "required": [
+                  "cartId",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v2/promo/validate": {
+      "post": {
+        "summary": "POST /api/v2/promo/validate",
+        "operationId": "post_api_v2_promo_validate",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "discountCents": {
+                      "type": "integer",
+                      "example": 4600
+                    },
+                    "totalCents": {
+                      "type": "integer",
+                      "example": 13800
+                    },
+                    "lockExpiresInMs": {
+                      "type": "integer",
+                      "example": 30000
+                    }
+                  },
+                  "required": [
+                    "discountCents",
+                    "lockExpiresInMs",
+                    "totalCents",
+                    "valid"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "api_key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "[REDACTED:stripe-key]"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cartId": {
+                    "type": "string",
+                    "example": "cart_4821"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "SPRING25"
+                  }
+                },
+                "required": [
+                  "cartId",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

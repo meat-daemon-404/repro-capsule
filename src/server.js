@@ -22,6 +22,7 @@ import {
   generateReproTicket,
 } from './core/mcp_export.js';
 import { diffCapsulesHttp, renderReplayDiffHtml } from './core/replay_diff.js';
+import { exportOpenApiStub, exportPostmanCollection } from './core/api_export.js';
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PUBLIC_DIR = path.resolve(MODULE_DIR, '..', 'public');
@@ -250,7 +251,7 @@ export function createServer({
         return;
       }
 
-      const capsuleMatch = pathname.match(/^\/api\/capsules\/([^/]+)(?:\/(verify|export|ticket|events))?$/);
+      const capsuleMatch = pathname.match(/^\/api\/capsules\/([^/]+)(?:\/(verify|export|ticket|events|postman|openapi))?$/);
       if (capsuleMatch && method === 'GET') {
         const id = capsuleMatch[1];
         const sub = capsuleMatch[2] || '';
@@ -270,6 +271,28 @@ export function createServer({
           return;
         }
 
+        if (sub === 'postman') {
+          const safeName = `${String(capsule.id).replace(/[^a-zA-Z0-9._-]/g, '-')}.postman_collection.json`;
+          const col = exportPostmanCollection(capsule, {
+            baseUrl: url.searchParams.get('baseUrl') || 'http://localhost:3000',
+          });
+          sendText(res, 200, `${JSON.stringify(col, null, 2)}\n`, 'application/json; charset=utf-8', {
+            'Content-Disposition': `attachment; filename="${safeName}"`,
+          });
+          return;
+        }
+
+        if (sub === 'openapi') {
+          const safeName = `${String(capsule.id).replace(/[^a-zA-Z0-9._-]/g, '-')}.openapi.json`;
+          const spec = exportOpenApiStub(capsule, {
+            baseUrl: url.searchParams.get('baseUrl') || 'http://localhost:3000',
+          });
+          sendText(res, 200, `${JSON.stringify(spec, null, 2)}\n`, 'application/json; charset=utf-8', {
+            'Content-Disposition': `attachment; filename="${safeName}"`,
+          });
+          return;
+        }
+
         if (sub === 'export') {
           const safeName = `${String(capsule.id).replace(/[^a-zA-Z0-9._-]/g, '-')}.capsule.json`;
           sendText(res, 200, `${JSON.stringify(capsule, null, 2)}\n`, 'application/json; charset=utf-8', {
@@ -280,7 +303,7 @@ export function createServer({
 
         if (sub === 'ticket') {
           const format = (url.searchParams.get('format') || 'markdown').toLowerCase();
-          if (!['markdown', 'playwright', 'curl', 'fetch'].includes(format)) {
+          if (!['markdown', 'playwright', 'curl', 'fetch', 'postman', 'openapi'].includes(format)) {
             sendJson(res, 400, { error: `Unsupported format: ${format}` });
             return;
           }
@@ -290,7 +313,9 @@ export function createServer({
           });
           const mime = format === 'markdown'
             ? 'text/markdown; charset=utf-8'
-            : 'text/plain; charset=utf-8';
+            : (format === 'postman' || format === 'openapi')
+              ? 'application/json; charset=utf-8'
+              : 'text/plain; charset=utf-8';
           sendText(res, 200, content, mime);
           return;
         }

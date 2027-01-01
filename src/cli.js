@@ -60,7 +60,7 @@ Usage:
   node src/cli.js redact       <input.json> [--out <clean.json>] [--ledger] [--no-pii]
   node src/cli.js replay-diff  <base> <candidate> [--format html|json] [--out <report.html>]
   node src/cli.js verify       <file.capsule.json>
-  node src/cli.js export       <file.capsule.json|demo-id> [--format markdown|playwright|curl|fetch] [--out <path>]
+  node src/cli.js export       <file.capsule.json|demo-id> [--format markdown|playwright|curl|fetch|postman|openapi] [--out <path>]
   node src/cli.js list       [--dir ./artifacts] [--no-demo]
   node src/cli.js mcp        [--dir ./artifacts] [--no-demo]
 `);
@@ -256,8 +256,8 @@ async function main() {
     const target = positionals[1];
     const capsule = resolveCapsuleInput(target);
     const format = String(flags.format || 'markdown').toLowerCase();
-    if (!['markdown', 'playwright', 'curl', 'fetch'].includes(format)) {
-      throw new Error(`Unsupported --format "${format}". Expected markdown, playwright, curl, or fetch.`);
+    if (!['markdown', 'playwright', 'curl', 'fetch', 'postman', 'openapi'].includes(format)) {
+      throw new Error(`Unsupported --format "${format}". Expected markdown, playwright, curl, fetch, postman, or openapi.`);
     }
     const content = generateReproTicket(capsule, {
       format,

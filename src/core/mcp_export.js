@@ -7,6 +7,7 @@
 import readline from 'node:readline';
 import { verifyCapsule } from './capsule.js';
 import { generateFetchScript } from './curl_fetch.js';
+import { exportOpenApiStub, exportPostmanCollection } from './api_export.js';
 
 function formatRelMs(ms) {
   const sec = (Number(ms || 0) / 1000).toFixed(2);
@@ -270,6 +271,8 @@ export function generateReproTicket(capsule, options = {}) {
   if (format === 'playwright') return generatePlaywrightScript(capsule, options);
   if (format === 'curl') return generateCurlScript(capsule, options);
   if (format === 'fetch') return generateFetchScript(capsule, options);
+  if (format === 'postman') return `${JSON.stringify(exportPostmanCollection(capsule, options), null, 2)}\n`;
+  if (format === 'openapi') return `${JSON.stringify(exportOpenApiStub(capsule, options), null, 2)}\n`;
 
   const info = summarizeCapsule(capsule);
   const startTs = capsule.summary?.startTs ?? 0;
@@ -415,12 +418,12 @@ export const MCP_TOOLS = Object.freeze([
   },
   {
     name: 'export_repro_script',
-    description: 'Generate a runnable bug reproduction artifact (markdown ticket, playwright spec, or curl script).',
+    description: 'Generate a runnable bug reproduction artifact (markdown ticket, playwright spec, curl script, fetch script, Postman v2.1 collection, or OpenAPI 3.0 stub).',
     inputSchema: {
       type: 'object',
       properties: {
         capsule_id: { type: 'string', description: 'Capsule identifier.' },
-        format: { type: 'string', enum: ['markdown', 'playwright', 'curl'], default: 'markdown' },
+        format: { type: 'string', enum: ['markdown', 'playwright', 'curl', 'fetch', 'postman', 'openapi'], default: 'markdown' },
         base_url: { type: 'string', description: 'Optional target base URL (defaults to http://localhost:3000).' },
       },
       required: ['capsule_id'],
