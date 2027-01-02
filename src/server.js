@@ -23,6 +23,7 @@ import {
 } from './core/mcp_export.js';
 import { diffCapsulesHttp, renderReplayDiffHtml } from './core/replay_diff.js';
 import { exportOpenApiStub, exportPostmanCollection } from './core/api_export.js';
+import { extractGraphqlOperations, generatePlaywrightMockScript } from './core/graphql_mock.js';
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PUBLIC_DIR = path.resolve(MODULE_DIR, '..', 'public');
@@ -251,7 +252,7 @@ export function createServer({
         return;
       }
 
-      const capsuleMatch = pathname.match(/^\/api\/capsules\/([^/]+)(?:\/(verify|export|ticket|events|postman|openapi))?$/);
+      const capsuleMatch = pathname.match(/^\/api\/capsules\/([^/]+)(?:\/(verify|export|ticket|events|postman|openapi|playwright-mock|graphql))?$/);
       if (capsuleMatch && method === 'GET') {
         const id = capsuleMatch[1];
         const sub = capsuleMatch[2] || '';
@@ -268,6 +269,24 @@ export function createServer({
 
         if (sub === 'verify') {
           sendJson(res, 200, { id: capsule.id, ...verifyCapsule(capsule) });
+          return;
+        }
+
+        if (sub === 'playwright-mock') {
+          const safeName = `${String(capsule.id).replace(/[^a-zA-Z0-9._-]/g, '-')}.mock.spec.mjs`;
+          const script = generatePlaywrightMockScript(capsule, {
+            baseUrl: url.searchParams.get('baseUrl') || 'http://localhost:3000',
+          });
+          sendText(res, 200, script, 'application/javascript; charset=utf-8', {
+            'Content-Disposition': `attachment; filename="${safeName}"`,
+          });
+          return;
+        }
+
+        if (sub === 'graphql') {
+          sendJson(res, 200, extractGraphqlOperations(capsule, {
+            includePii: url.searchParams.get('includePii') === 'true',
+          }));
           return;
         }
 
@@ -303,7 +322,7 @@ export function createServer({
 
         if (sub === 'ticket') {
           const format = (url.searchParams.get('format') || 'markdown').toLowerCase();
-          if (!['markdown', 'playwright', 'curl', 'fetch', 'postman', 'openapi'].includes(format)) {
+          if (!['markdown', 'playwright', 'playwright-mock', 'curl', 'fetch', 'postman', 'openapi', 'graphql'].includes(format)) {
             sendJson(res, 400, { error: `Unsupported format: ${format}` });
             return;
           }
@@ -313,7 +332,7 @@ export function createServer({
           });
           const mime = format === 'markdown'
             ? 'text/markdown; charset=utf-8'
-            : (format === 'postman' || format === 'openapi')
+            : (format === 'postman' || format === 'openapi' || format === 'graphql')
               ? 'application/json; charset=utf-8'
               : 'text/plain; charset=utf-8';
           sendText(res, 200, content, mime);

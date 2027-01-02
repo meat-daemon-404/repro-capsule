@@ -4,7 +4,7 @@
 [![GitHub Pages](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-f7f5f0?labelColor=2b2622)](https://meat-daemon-404.github.io/repro-capsule/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-8fb38f?labelColor=2b2622)](LICENSE)
 
-**Live Demo & Sample Exports:** https://meat-daemon-404.github.io/repro-capsule/ · [HTTP Replay Diff](https://meat-daemon-404.github.io/repro-capsule/replay-diff.html) · [Postman v2.1](https://meat-daemon-404.github.io/repro-capsule/checkout-500-race.postman_collection.json) · [OpenAPI 3.0.3](https://meat-daemon-404.github.io/repro-capsule/checkout-500-race.openapi.json)
+**Live Demo & Sample Exports:** https://meat-daemon-404.github.io/repro-capsule/ · [HTTP Replay Diff](https://meat-daemon-404.github.io/repro-capsule/replay-diff.html) · [Postman v2.1](https://meat-daemon-404.github.io/repro-capsule/checkout-500-race.postman_collection.json) · [OpenAPI 3.0.3](https://meat-daemon-404.github.io/repro-capsule/checkout-500-race.openapi.json) · [Playwright Mock](https://meat-daemon-404.github.io/repro-capsule/checkout-500-race.mock.spec.mjs)
 
 **ShadowPlay for Developers** — a zero-dependency, local-first 60-second multimodal bug ring buffer, secret/JWT/PII redacting SHA-256 forensic bundle exporter, HAR/cURL/fetch importer, MCP JSON-RPC server, and Warp-styled dark timeline viewer.
 
@@ -56,10 +56,12 @@ node src/cli.js freeze --input events.json --out bug.capsule.json --title "Check
 # Verify SHA-256 integrity & detect tampering (exits 0 if valid, 1 if tampered)
 node src/cli.js verify artifacts/checkout-500-race.capsule.json
 
-# Export a runnable reproduction artifact (markdown | playwright | curl | fetch | postman | openapi)
+# Export a runnable reproduction artifact (markdown | playwright | playwright-mock | curl | fetch | postman | openapi | graphql)
 # Includes HTTP Request Timing Summary Table + P50/P95/Max latency stats
 node src/cli.js export artifacts/checkout-500-race.capsule.json --format markdown
 node src/cli.js export checkout-500-race --format playwright --out repro.spec.mjs
+node src/cli.js export checkout-500-race --format playwright-mock --out repro.mock.spec.mjs
+node src/cli.js export checkout-500-race --format graphql --out graphql.json
 node src/cli.js export checkout-500-race --format curl --out repro.sh
 node src/cli.js export checkout-500-race --format fetch --out repro.mjs
 node src/cli.js export checkout-500-race --format postman --out collection.postman_collection.json
@@ -81,7 +83,9 @@ src/
     redactor.js      Cycle-safe recursive secret scrubber with rule audit stats
     capsule.js       Canonical JSON serializer, SHA-256 freezer/verifier, built-in demo capsules
     har_importer.js  HAR 1.2 -> redacted sealed capsule importer (static filter, timing phases, 5xx errors)
-    mcp_export.js    Markdown/Playwright/curl generators + P50/P95 latency stats + stdio JSON-RPC 2.0 MCP server
+    api_export.js    Postman Collection v2.1 & OpenAPI 3.0.3 stub exporters
+    graphql_mock.js  GraphQL operation parser/redactor & Playwright page.route mock replay exporter
+    mcp_export.js    Markdown/Playwright/curl/mock/GraphQL generators + P50/P95 stats + stdio JSON-RPC 2.0 MCP server
   server.js          Pure node:http REST API + strict CSP static viewer server
   cli.js             Unified CLI (serve, demo, freeze, verify, export, list, mcp)
 public/
@@ -97,7 +101,7 @@ public/
 | `list_capsules` | List available frozen bundles with event counts, errors, git branch, and SHA-256 validity |
 | `get_capsule_summary` | Return environment, git dirty snapshot, integrity check, redaction stats, and failed/slow HTTP calls |
 | `query_capsule_events` | Filter events by `type`, `severity`, `search`, `status_min`, `offset`, and `limit` |
-| `export_repro_script` | Generate a ready-to-run `markdown` bug ticket, `playwright` spec, or `curl` script |
+| `export_repro_script` | Generate a `markdown` ticket, `playwright` / `playwright-mock` spec, `curl` / `fetch` script, `postman`, `openapi`, or `graphql` report |
 
 Add to any MCP client config:
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:;" />
-  <title>repro-capsule v3.0 — ShadowPlay for Developers</title>
+  <title>repro-capsule v3.2 — ShadowPlay for Developers</title>
   <style>
     :root {
       --canvas: #2b2622;
@@ -153,6 +153,7 @@
       border-radius: 4px;
     }
     .art-card:hover { border-color: var(--ink); }
+    .art-card.featured { grid-column: 1 / -1; }
     .art-card h3 { margin: 0 0 3px; font-size: 14px; font-weight: 500; }
     .art-card p { margin: 0; font-size: 12.5px; color: var(--body); }
     footer {
@@ -189,7 +190,7 @@
           <line x1="11.5" y1="11.8" x2="14" y2="11.8" stroke="#aea69c" stroke-width="1.2" stroke-linecap="round" />
         </svg>
         <span>repro-capsule</span>
-        <span class="pill mono">v3.1</span>
+        <span class="pill mono">v3.2</span>
       </a>
       <div class="nav-actions">
         <a class="btn" href="replay-diff.html" data-i18n="nav_diff">Replay Diff</a>
@@ -213,7 +214,7 @@
         </div>
         <div class="badges mono">
           <span class="pill ok">0 npm deps</span>
-          <span class="pill ok">64/64 tests</span>
+          <span class="pill ok">76/76 tests</span>
           <span class="pill ok">0 external CDNs</span>
           <span class="pill warn">SHA-256 sealed</span>
           <span class="pill">Node &gt;= 20</span>
@@ -276,8 +277,8 @@ $ node src/cli.js replay-diff base.json fixed.json --out diff.html
       </article>
       <article class="card">
         <div class="card-tag mono">06 · Export</div>
-        <h3 data-i18n="c6_t">Playwright · Postman v2.1 · OpenAPI 3.0</h3>
-        <p data-i18n="c6_p">Exports issue-ready tickets, Playwright/cURL/fetch scripts, Postman Collection v2.1 JSON, and inferred OpenAPI 3.0.3 specs.</p>
+        <h3 data-i18n="c6_t">Mock Replay · GraphQL · OpenAPI</h3>
+        <p data-i18n="c6_p">Parses &amp; redacts GraphQL operations/variables and exports deterministic Playwright page.route mock specs, Postman v2.1 collections, and OpenAPI 3.0.3 stubs.</p>
       </article>
     </section>
 
@@ -310,12 +311,19 @@ $ node src/cli.js replay-diff base.json fixed.json --out diff.html
         </div>
         <span class="mono">↓</span>
       </a>
+      <a class="art-card featured" href="checkout-500-race.mock.spec.mjs" download>
+        <div>
+          <h3 data-i18n="a5_t">Sample Playwright Mock Replay Spec (v3.2)</h3>
+          <p data-i18n="a5_p">checkout-500-race.mock.spec.mjs · deterministic offline page.route() MOCK_QUEUES preserving 201 → 500 double-submit race</p>
+        </div>
+        <span class="mono">↓</span>
+      </a>
     </section>
   </main>
 
   <footer class="mono">
     <div class="foot-inner">
-      <span>repro-capsule v3.1 · MIT License · meat-daemon-404</span>
+      <span>repro-capsule v3.2 · MIT License · meat-daemon-404</span>
       <span>100% local-first · zero npm dependencies · zero external CDNs</span>
     </div>
   </footer>
@@ -341,8 +349,8 @@ $ node src/cli.js replay-diff base.json fixed.json --out diff.html
           c4_p: 'Pinpoints status regressions/fixes, P50/P95 latency deltas, and header/body JSON diffs in a portable Warp-dark side-by-side HTML report.',
           c5_t: 'Stdio JSON-RPC 2.0 MCP Server',
           c5_p: 'Exposes list_capsules, get_capsule_summary, query_capsule_events, and export_repro_script directly to Claude Code, Codex, Cursor, and Antigravity.',
-          c6_t: 'Playwright · Postman v2.1 · OpenAPI 3.0',
-          c6_p: 'Exports issue-ready tickets, Playwright/cURL/fetch scripts, Postman Collection v2.1 JSON, and inferred OpenAPI 3.0.3 specs.',
+          c6_t: 'Mock Replay · GraphQL · OpenAPI',
+          c6_p: 'Parses & redacts GraphQL operations/variables and exports deterministic Playwright page.route mock specs, Postman v2.1 collections, and OpenAPI 3.0.3 stubs.',
           a1_t: 'Sample HTTP Replay Diff Report',
           a1_p: 'checkout-500-race vs checkout-200-fixed · inline SVG latency chart + outcome filters',
           a2_t: 'Sample Sealed Bug Capsule',
@@ -351,6 +359,8 @@ $ node src/cli.js replay-diff base.json fixed.json --out diff.html
           a3_p: 'checkout-500-race.postman_collection.json · 8 requests · saved responses & test assertions',
           a4_t: 'Sample OpenAPI 3.0.3 Stub',
           a4_p: 'checkout-500-race.openapi.json · inferred JSON schemas, query params & bearerAuth',
+          a5_t: 'Sample Playwright Mock Replay Spec (v3.2)',
+          a5_p: 'checkout-500-race.mock.spec.mjs · deterministic offline page.route() MOCK_QUEUES preserving 201 → 500 double-submit race',
         },
         zh: {
           nav_diff: '回放对比报告',
@@ -370,8 +380,8 @@ $ node src/cli.js replay-diff base.json fixed.json --out diff.html
           c4_p: '逐条比对状态码回归/修复、P50/P95 延迟变化与响应体字段 Diff，输出自包含 Warp 暖暗色并排对比报告。',
           c5_t: 'Stdio JSON-RPC 2.0 MCP 服务',
           c5_p: '开箱提供 list_capsules、get_capsule_summary、query_capsule_events 与 export_repro_script 四大工具，无缝接入 AI 编程助手。',
-          c6_t: 'Playwright · Postman v2.1 · OpenAPI 3.0',
-          c6_p: '一键导出 Issue 级工单、Playwright/cURL/fetch 脚本、Postman Collection v2.1 与自动推断的 OpenAPI 3.0.3 规范。',
+          c6_t: 'Mock 回放 · GraphQL · OpenAPI',
+          c6_p: '解析并脱敏 GraphQL 操作与变量，一键导出离线确定性 Playwright page.route Mock 脚本、Postman v2.1 与 OpenAPI 3.0.3 规范。',
           a1_t: '示例 HTTP 回放对比报告',
           a1_p: 'checkout-500-race 对比 checkout-200-fixed · 内联 SVG 延迟图与结果筛选',
           a2_t: '示例密封 Bug 胶囊',
@@ -380,6 +390,8 @@ $ node src/cli.js replay-diff base.json fixed.json --out diff.html
           a3_p: 'checkout-500-race.postman_collection.json · 8 条请求 · 含状态码断言与响应快照',
           a4_t: '示例 OpenAPI 3.0.3 规范存根',
           a4_p: 'checkout-500-race.openapi.json · 自动推断 Schema、查询参数与 bearerAuth',
+          a5_t: '示例 Playwright 离线 Mock 回放脚本（v3.2）',
+          a5_p: 'checkout-500-race.mock.spec.mjs · 基于 page.route() MOCK_QUEUES 精确重放 201 → 500 双重提交竞态',
         },
       };
 

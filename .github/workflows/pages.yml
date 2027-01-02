@@ -41,6 +41,7 @@ jobs:
           cp artifacts/checkout-500-race.capsule.json _site/checkout-500-race.capsule.json
           node src/cli.js export artifacts/checkout-500-race.capsule.json --format postman --out _site/checkout-500-race.postman_collection.json
           node src/cli.js export artifacts/checkout-500-race.capsule.json --format openapi --out _site/checkout-500-race.openapi.json
+          node src/cli.js export artifacts/checkout-500-race.capsule.json --format playwright-mock --out _site/checkout-500-race.mock.spec.mjs
           touch _site/.nojekyll
 
       - name: Upload Pages artifact
